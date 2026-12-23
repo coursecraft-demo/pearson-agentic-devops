@@ -1,0 +1,54 @@
+name: Claude
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  claude:
+    if: ${{ !github.event.issue.pull_request && contains(github.event.comment.body, '@claude') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: |
+            Implement issue #${{ github.event.issue.number }} ("${{ github.event.issue.title }}").
+            Read the issue carefully and make the requested changes in src/handlers/ and config/.
+            Keep the changes minimal and update tests/test_ledger.py if helpful.
+            Push your changes to a new branch named claude/issue-${{ github.event.issue.number }}.
+            Do not open a pull request yourself; the next workflow step opens it.
+          claude_args: |
+            --max-turns 10
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          CLAUDE_BRANCH: ${{ steps.claude.outputs.branch_name }}
+        run: |
+          BRANCH="${CLAUDE_BRANCH:-claude/issue-${ISSUE_NUMBER}}"
+          if ! git ls-remote --exit-code --heads origin "refs/heads/${BRANCH}" >/dev/null 2>&1; then
+            echo "Branch ${BRANCH} not found on origin"
+            exit 1
+          fi
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "$ISSUE_TITLE" \
+            --body "Fixes #${ISSUE_NUMBER}"
