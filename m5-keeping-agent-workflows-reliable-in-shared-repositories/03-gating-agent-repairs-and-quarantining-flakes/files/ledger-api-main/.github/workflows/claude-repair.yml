@@ -1,0 +1,32 @@
+name: Claude Repair
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  repair:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.REPAIR_TOKEN }}
+          prompt: |
+            CI failed on ${{ github.event.workflow_run.head_branch }}:
+            ${{ github.event.workflow_run.html_url }}
+            Find the cause in the failed job's log, fix it, and push the fix to a new branch.
+          claude_args: "--max-turns 15"
