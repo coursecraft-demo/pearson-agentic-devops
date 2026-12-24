@@ -6,11 +6,11 @@ You'll put the rules every Claude Code run needs in one `CLAUDE.md` file on `mai
 
 ## What you need
 
-- Git 2.31 or later
-- GitHub CLI 2.40 or later, signed in with `gh auth login`
-- Cursor 1.0 or later
+- Git 2.31 or later, with your name and email set
+- GitHub CLI 2.40 or later, signed in with `gh auth login`. Choose HTTPS, and answer yes when it asks to authenticate Git, so Git and Cursor can push without another sign-in.
+- Cursor 1.0 or later, signed in to a Cursor account. The free plan is enough, because you only use the editor.
 - Google Chrome, or another browser, signed in to GitHub
-- Node.js 20 or later, if you want to run the tests on your own computer
+- Node.js 22 or later, if you want to run the tests on your own computer
 - A GitHub account
 - A Claude Console account at https://platform.claude.com, with an API key and credits. Anthropic charges for the tokens each Claude Code run uses.
 
@@ -69,12 +69,12 @@ GitHub Actions runs Claude Code. In a private repository, each run uses minutes 
 
 9. Open issue #1 on GitHub and wait about a minute. Claude's comment appears under yours and changes to "Claude finished". Claude writes it fresh each run, so its wording differs from the demo's, but most runs report the tax fix and a new `roundToNearestCent` helper in the shared file `src/utils/currency.js`. Open the pull request from the **Create PR** link in that comment.
 
-10. In Cursor, open the Command Palette (Command-Shift-P, or Ctrl-Shift-P on Windows and Linux), run **Preferences: Open User Settings (JSON)**, and add these three settings inside its braces, so that Commit takes every change and Sync Changes pushes without asking first:
+10. In Cursor, open the Command Palette (Command-Shift-P, or Ctrl-Shift-P on Windows and Linux), run **Preferences: Open User Settings (JSON)**, and add these three settings right after the opening brace, so that Commit takes every change and Sync Changes pushes without asking first:
 
     ```json
     "git.enableSmartCommit": true,
     "git.confirmSync": false,
-    "git.autofetch": true
+    "git.autofetch": true,
     ```
 
 To run the tests on your own computer, run this in the folder:
@@ -83,7 +83,7 @@ To run the tests on your own computer, run this in the folder:
 npm test
 ```
 
-Both tests pass, because none of them catches the tax bug.
+Both tests pass, because neither one catches the tax bug.
 
 ## Steps
 
