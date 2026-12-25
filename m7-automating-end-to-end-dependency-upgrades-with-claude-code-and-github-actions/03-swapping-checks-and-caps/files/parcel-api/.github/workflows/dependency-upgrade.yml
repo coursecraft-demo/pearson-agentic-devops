@@ -1,0 +1,56 @@
+name: Dependency Upgrade
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'dependency-upgrade') &&
+      (github.event.issue.author_association == 'OWNER' ||
+       github.event.issue.author_association == 'MEMBER' ||
+       github.event.issue.author_association == 'COLLABORATOR')
+    runs-on: ubuntu-latest
+    environment: agent
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            Perform the dependency upgrade requested in issue #${{ github.event.issue.number }} of ${{ github.repository }}.
+            Modify only package.json and files under src/ to satisfy the upgrade request, then run only the acceptance checks listed in the issue.
+            Open a pull request against main using gh pr create when those acceptance checks pass, noting any other files you left untouched in Needs Human Review.
+          settings: |
+            {
+              "permissions": {
+                "deny": [
+                  "Read(.env)",
+                  "Read(CLAUDE.md)",
+                  "Edit(.github/workflows/**)",
+                  "Write(.github/workflows/**)"
+                ]
+              }
+            }
+          claude_args: >-
+            --max-turns 40
+            --max-budget-usd 1.50
+            --permission-mode acceptEdits
+            --allowedTools "Bash(npm *)" "Bash(gh pr *)"
+            --disallowedTools "WebFetch,WebSearch"
+            --append-system-prompt "When you open the pull request with gh pr create, start the body with Closes #<issue> followed by ## What Changed, ## Checks Run, and ## Needs Human Review sections."
