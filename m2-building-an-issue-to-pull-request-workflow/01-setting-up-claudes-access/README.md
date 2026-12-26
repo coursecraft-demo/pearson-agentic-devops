@@ -30,7 +30,7 @@ Choose one private repository for the Claude GitHub App and read the permissions
 3. Scroll to the read and read-and-write permissions. Find code, issues, and pull requests. Stop at **Install & Authorize** and leave the preview unsubmitted. [GitHub App installation](https://docs.github.com/en/apps/using-github-apps/installing-a-github-app-from-a-third-party)
 4. In your personal example repository, open **Settings → GitHub Apps**. Claude appears under **Installed GitHub Apps**.
 5. In `checkdesk`, open **Settings → Secrets and variables → Actions**. The **Repository secrets** list is empty.
-6. Click **New repository secret**. Enter `ANTHROPIC_API_KEY` in **Name** and paste your key into **Secret**. The field shows the value while you enter it, so pause any screen sharing or recording before pasting. [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets?tool=webui)
+6. Click **New repository secret**. Enter `ANTHROPIC_API_KEY` in **Name** and paste your key into **Secret**. If you're sharing or recording your screen, pause before pasting. Wait until the secret form closes and you've cleared the key from your clipboard before you resume. [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets?tool=webui)
 7. Click **Add secret**. GitHub confirms the save and lists `ANTHROPIC_API_KEY` by name. Clear the copied key from your clipboard.
 
 ## Clean up
