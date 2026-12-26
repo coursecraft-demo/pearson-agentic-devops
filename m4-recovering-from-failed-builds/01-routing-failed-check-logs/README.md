@@ -6,7 +6,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
 
 ## What you need
 
-- Git 2.31+, GitHub CLI 2.0+, Google Chrome and a text editor. GitHub Actions runs pytest on Python 3.12.
+- Git 2.31 or later, [GitHub CLI](https://cli.github.com/) 2.6 or later, Google Chrome and a text editor. GitHub Actions runs pytest on Python 3.12.
 - A GitHub account and a billable Anthropic API account with an API key. Standard GitHub-hosted runners are free for public repositories. Anthropic bills for the input and output tokens used by the two Claude Code runs. [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
 ## Set up
