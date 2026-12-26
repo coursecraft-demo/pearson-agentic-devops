@@ -1,6 +1,0 @@
-[
-  { "id": "INV-1042", "subtotal": 103.10, "taxRatePercent": 8, "percentOff": 0, "expectedDiscount": 0 },
-  { "id": "INV-1043", "subtotal": 56.35, "taxRatePercent": 7.25, "percentOff": 0, "expectedDiscount": 0 },
-  { "id": "INV-1051", "subtotal": 249.99, "taxRatePercent": 8.875, "percentOff": 10, "expectedDiscount": 24.99 },
-  { "id": "INV-1060", "subtotal": 18.70, "taxRatePercent": 6.5, "percentOff": 0, "expectedDiscount": 0 }
-]

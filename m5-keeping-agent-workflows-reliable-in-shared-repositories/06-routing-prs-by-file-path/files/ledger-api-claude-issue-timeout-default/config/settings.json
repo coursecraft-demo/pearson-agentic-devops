@@ -1,6 +1,0 @@
-{
-  "service": "ledger-api",
-  "default_currency": "USD",
-  "request_timeout_seconds": 15,
-  "max_batch_size": 100
-}
