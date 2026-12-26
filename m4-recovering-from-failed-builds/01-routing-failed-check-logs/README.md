@@ -7,7 +7,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
 ## What you need
 
 - Git 2.31 or later, [GitHub CLI](https://cli.github.com/) 2.6 or later, Google Chrome and a text editor. GitHub Actions runs pytest on Python 3.12.
-- A GitHub account and a billable Anthropic API account with an API key. Standard GitHub-hosted runners are free for public repositories. Anthropic bills for the input and output tokens used by the two Claude Code runs. [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing)
+- A GitHub account and a billable Anthropic API account with an API key. Standard GitHub-hosted runners are free for public repositories. Anthropic bills for the input and output tokens used by the two Claude Code runs with Claude Sonnet 5.6. [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
 ## Set up
 
@@ -49,7 +49,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
    gh repo create parcel-api --public --source=. --remote=origin
    ~~~
 
-4. In the new repository’s **Settings → Actions → General**, allow the actions used here and select **Require approval for all external contributors**. Use your own pull request for the exercise. Install the [Claude GitHub App](https://github.com/apps/claude) for this repository only. In **Settings → Secrets and variables → Actions**, add a repository secret named `ANTHROPIC_API_KEY` with your API key as its value. [GitHub Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) · [Claude Code setup](https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md)
+4. In the new repository’s **Settings → Actions → General**, allow the actions used here and select **Require approval for all external contributors**. Run the exercise on the branch you push to your practice repository. Install the [Claude GitHub App](https://github.com/apps/claude) for this repository only. In **Settings → Secrets and variables → Actions**, add a repository secret named `ANTHROPIC_API_KEY` with your API key as its value. [GitHub Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository) · [Claude Code setup](https://github.com/anthropics/claude-code-action/blob/main/docs/setup.md)
 
 5. Push `main`. Its **CI** run should pass. Then copy in the branch snapshot on a new branch and push it.
 
@@ -90,7 +90,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
 ## Steps
 
 1. Open the failed CI run from the pull request’s **Checks** tab and confirm both jobs failed.
-2. Create `.github/workflows/ci-feedback.yml` on `main`. This first version starts after CI finishes, sends the last 150 lines of failed step logs to Claude Code, and posts the diagnosis.
+2. Create `.github/workflows/ci-feedback.yml` on `main`. This version starts when CI finishes and only runs the diagnosis job for branches in your practice repository. The job sends the last 150 lines of failed step logs to Claude Code and posts the diagnosis. [GitHub Actions workflow triggers](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
 
    ~~~yaml
    name: CI Feedback
@@ -108,6 +108,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
 
    jobs:
      diagnose:
+       if: github.event.workflow_run.head_repository.id == github.event.repository.id
        runs-on: ubuntu-latest
        env:
          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
@@ -137,14 +138,16 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
              prompt: |
                CI failed on pull request #${{ env.PR }}.
                Run: ${{ github.event.workflow_run.html_url }}
+               If the logs are empty, say so in diagnosis.
                Failed step logs:
                ${{ steps.logs.outputs.errors }}
                Name each failing check and explain what broke it.
              claude_args: |
-               --max-turns 25
+               --model claude-sonnet-5-6 --max-turns 25
                --tools Read,Grep,Glob
                --json-schema '{"type":"object",
-                 "properties":{"diagnosis":{"type":"string"}}}'
+                 "properties":{"diagnosis":{"type":"string"}},
+                 "required":["diagnosis"]}'
 
          - name: Comment on the pull request
            env:
@@ -167,7 +170,7 @@ Send a pull request’s failed GitHub Actions logs to Claude Code and read its d
    git push
    ~~~
 
-4. Add this condition directly under `diagnose:`, above `runs-on:`. The job now requires a failed CI run on a pull request from your own repository.
+4. Replace the `if` line under `diagnose:` with the condition below. The job still checks that the branch is in your repository and now also requires a failed CI run on a pull request.
 
    ~~~yaml
        if: >-
