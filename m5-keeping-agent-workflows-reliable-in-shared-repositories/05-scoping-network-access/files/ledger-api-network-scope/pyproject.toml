@@ -1,0 +1,12 @@
+[project]
+name = "ledger-api"
+version = "2.3.1"
+requires-python = ">=3.12"
+dependencies = [
+    "requests>=2.32",
+    "ledger-common>=2.4",
+]
+
+[[tool.uv.index]]
+name = "staging"
+url = "http://staging-feed.ledger.internal/simple/"
