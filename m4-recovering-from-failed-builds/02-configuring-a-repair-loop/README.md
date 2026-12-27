@@ -9,32 +9,32 @@ checks. You'll limit what each repair can change, and stop the repairs after two
 
 - Git 2.31 or later, with your name and email set
 - GitHub CLI (`gh`) 2.102 or later
-- A web browser and a text editor
-- A GitHub account. A free one works. The repository you'll make is public, so its workflow runs are free, but anyone can
-  read its logs.
+- Visual Studio Code (or another text editor) and Google Chrome (or another web browser)
+- A GitHub account. A free GitHub account works. The repository you'll make is public, so its workflow runs are free, and
+  anyone can read its logs.
 - A Claude Console account with API credit, and an API key from <https://platform.claude.com>. Anthropic charges for the
-  tokens Claude Code uses. It runs twice here, and the two runs together should cost less than a dollar.
+  tokens Claude Code uses. Claude Code runs twice here, and the two runs together should cost less than a dollar.
 
 You don't need Python. The tests run on GitHub, not on your computer.
 
 ## Set up
 
-The `files` folder holds three versions of the project. `files/parcel-api` is the `main` branch. The other two are the
-branches behind the demo's two pull requests.
+The `files` folder holds three versions of the project. `files/parcel-api` is the `main` branch. The other two folders
+are the branches behind the demo's two pull requests.
 
 ### 1. Put the project on GitHub
 
 1. Copy the `files/parcel-api` folder to a place you can edit. Make sure the hidden `.github` folder and `.gitignore` file
-   come with it. Open a terminal in your copy, and run every command on this page there.
+   come with the copy. Open a terminal in your copy, and run every shell command on this page there.
 
-2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and say yes when it asks to authenticate Git. The `workflow` scope
-   lets you push workflow files:
+2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and say yes when GitHub CLI asks to authenticate Git. The
+   `workflow` scope lets you push workflow files:
 
    ```shell
    gh auth login --scopes workflow
    ```
 
-3. Commit the files, then create the repository and push to it:
+3. Commit the files, then create the repository and push to GitHub:
 
    ```shell
    git init --initial-branch main
@@ -43,8 +43,8 @@ branches behind the demo's two pull requests.
    gh repo create parcel-api-repair-loop --public --source . --push
    ```
 
-4. Turn off the `CI Feedback` workflow, so only the repair workflow answers a failed check. If GitHub can't find it yet,
-   wait a few seconds and try again:
+4. Turn off the `CI Feedback` workflow, so only the repair workflow answers a failed check. If GitHub can't find
+   `ci-feedback.yml` yet, wait a few seconds and try again:
 
    ```shell
    gh workflow disable ci-feedback.yml
@@ -53,10 +53,10 @@ branches behind the demo's two pull requests.
 ### 2. Add the settings the workflow uses
 
 1. Open <https://github.com/apps/claude> and install the Claude GitHub App on your account. Choose **Only select
-   repositories** and pick `parcel-api-repair-loop`. If you already have the app, click **Configure** and make sure it
-   covers that repository.
+   repositories** and pick `parcel-api-repair-loop`. If you already have the Claude GitHub App, click **Configure** and
+   make sure the app covers `parcel-api-repair-loop`.
 
-2. Save your Claude API key as a repository secret. Paste the key when the command asks for it:
+2. Save your Claude API key as a repository secret. Paste your Claude API key when the command asks for the value:
 
    ```shell
    gh secret set ANTHROPIC_API_KEY
@@ -66,7 +66,7 @@ branches behind the demo's two pull requests.
    **Repository access**, choose **Only select repositories** and pick `parcel-api-repair-loop`. Under the repository
    permissions, set **Contents** to **Read and write**.
 
-4. Save that token as the second secret, and paste it when asked:
+4. Save that personal access token as the second secret, and paste your personal access token when asked:
 
    ```shell
    gh secret set REPAIR_TOKEN
@@ -97,7 +97,7 @@ branches behind the demo's two pull requests.
    git push --set-upstream origin add-carrier-pickups
    ```
 
-   Don't open a pull request for this branch yet.
+   Don't open a pull request for `add-carrier-pickups` yet.
 
 3. Make the branch for the first pull request, starting from `main`:
 
@@ -116,16 +116,18 @@ branches behind the demo's two pull requests.
 
 ### 4. Let Claude Code repair the first pull request
 
-1. Go back to `main` and open the pull request. Its code is missing an import, so its checks will fail:
+1. Go back to `main` and open the pull request. The new route calls `shipment_status` without importing the `shipment_status` function,
+   so the checks will fail:
 
    ```shell
    git switch main
    gh pr create --head add-tracking-route --base main --title "Add shipment tracking route" --body "Adds GET /shipments/{tracking_number}, which returns a shipment's tracking status."
    ```
 
-   It's pull request #1 in your repository. In the video it's #12, because that repository had earlier issues.
+   Your repository numbers this pull request #1. In the demo, the pull request is #12 because the demo repository had
+   earlier issues.
 
-2. Wait about three minutes, then list the runs:
+2. Wait about three minutes, then list the workflow runs:
 
    ```shell
    gh run list
@@ -134,8 +136,8 @@ branches behind the demo's two pull requests.
    From the bottom up, you should see a `CI` run that failed, a `Claude Repair` run that passed, a `CI` run that passed on
    Claude Code's fix, and a `Claude Repair` run that was skipped.
 
-If the `Claude Repair` run passed but no second `CI` run follows it, Claude Code didn't push its fix. Start it again with the
-failed `CI` run's ID, which costs one more Claude Code run:
+If the `Claude Repair` run passed and no second `CI` run follows, Claude Code didn't push the fix. Start the failed `CI`
+run again with its ID, which costs one more Claude Code run:
 
 ```shell
 gh run rerun <CI run ID> --failed
@@ -145,28 +147,31 @@ gh run rerun <CI run ID> --failed
 
 ### See a repair with no limits
 
-1. Open `.github/workflows/claude-repair.yml` in your editor. The prompt ends with `Find the cause and fix it.` Nothing
-   limits how many times Claude Code tries or what it can change.
+1. Open your `parcel-api` folder in Visual Studio Code, and open `.github/workflows/claude-repair.yml`. The prompt ends
+   with `Find the cause and fix it.` Nothing limits how many times Claude Code tries or what files Claude Code can change.
 
-2. Open the pull request in your browser:
+2. Open pull request #1 in your browser:
 
    ```shell
    gh pr view 1 --web
    ```
 
-   Claude Code's commit is there and all checks have passed. **Labels** says **None yet**, so nothing counted the attempt.
+   Claude Code's commit is there and **All checks have passed**. **Labels** says **None yet**, because nothing counted the
+   attempt.
 
 ### Count the attempts
 
-Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of each line you paste.
+Go back to `claude-repair.yml` in Visual Studio Code. Keep the spaces at the start of each line you paste, so the YAML
+indentation matches.
 
-3. Let the workflow add labels. Paste this right below `id-token: write`:
+3. GitHub treats pull requests as issues, so changing labels on a pull request needs write access to issues. Paste this
+   permission right below `id-token: write`:
 
    ```yaml
          issues: write
    ```
 
-4. Paste this step right below `steps:`, above the line that starts with `- uses: actions/checkout`:
+4. Paste this step right below `steps:`, above the line that starts with `- uses: actions/checkout@v4`:
 
    ```yaml
          - name: Count repair attempts
@@ -189,8 +194,9 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
              echo "should_repair=true" >> "$GITHUB_OUTPUT"
    ```
 
-5. Skip the other steps when no attempts are left. Paste this line three times: right below `- uses: actions/checkout@v4`,
-   right below `- name: Collect failed logs`, and right below `- name: Repair with Claude Code`:
+5. Skip the remaining steps once both attempts are used. Paste this line three times: right below
+   `- uses: actions/checkout@v4`, right below `- name: Collect failed logs`, and right below
+   `- name: Repair with Claude Code`:
 
    ```yaml
            if: steps.gate.outputs.should_repair == 'true'
@@ -205,7 +211,8 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
                Never edit files unrelated to the failure.
    ```
 
-7. Right below those rules, limit each run to ten turns and to tools that read, search, and edit files:
+7. Right below those two rules, cap each run at ten turns and restrict Claude Code to tools that read, search, and edit
+   files:
 
    ```yaml
              claude_args: |
@@ -214,8 +221,9 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
                --allowedTools "Read,Edit,Glob,Grep"
    ```
 
-8. Those tools can't push, so add a step at the end of the file that does. It uses your own token, so the checks start on
-   each fix without anyone's approval:
+8. With no shell tool, Claude Code can't push, so add a push step at the end of the file. The push step uses your
+   personal access token from `REPAIR_TOKEN`, so GitHub Actions starts the pull request checks on each fix without
+   anyone's approval:
 
    ```yaml
          - name: Push the fix
@@ -230,7 +238,13 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
              git push "$url/$GITHUB_REPOSITORY" "HEAD:$BRANCH"
    ```
 
-9. Save the file, then commit and push it. GitHub runs this workflow from `main`, so the push turns your limits on:
+9. Save `.github/workflows/claude-repair.yml` in Visual Studio Code (`Command-S` on macOS, `Ctrl+S` on Windows and
+   Linux). Open **Source Control**, type `Limit the Claude repair loop` as the commit message, commit on `main`, and click
+   **Sync Changes** to push to GitHub. GitHub runs a workflow started by a finished `CI` run from `main`, so pushing turns
+   your limits on. After the push, Source Control shows `main` and `origin/main` together on the new commit with no
+   outgoing arrow.
+
+   If you prefer to commit and push from the terminal:
 
    ```shell
    git commit -am "Limit the Claude repair loop"
@@ -241,14 +255,14 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
 
 ### Repair the same pull request again
 
-10. Undo Claude Code's first fix by pushing your own version of the branch over it. The checks fail again, which starts the
-    repair workflow:
+10. Undo Claude Code's first fix by pushing your own version of `add-tracking-route` over the branch on GitHub. The checks
+    fail again, which starts the updated repair workflow:
 
     ```shell
     git push --force origin add-tracking-route
     ```
 
-11. Wait about two minutes, then open the pull request:
+11. Wait about two minutes, then open pull request #1:
 
     ```shell
     gh pr view 1 --web
@@ -257,27 +271,29 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
     You should see the `repair-attempt-1` label, a commit called `Repair attempt for pull request #1`, and
     **All checks have passed**.
 
-12. Click that commit. It should add one line to `src/parcel/app.py`:
+12. Click the `Repair attempt for pull request #1` commit. GitHub shows two files changed across the pull request, and the
+    repair commit adds one line to `src/parcel/app.py`:
 
     ```python
     from parcel.tracking import shipment_status
     ```
 
-13. Open the repository's **Actions** tab. Click the newest `Repair add-tracking-route` run with a green check, then its
-    **repair** job, then **Count repair attempts**. The log says `Repair attempts used on #1: 0 of 2`, and
-    **Repair with Claude Code** and **Push the fix** both ran after it.
+13. Open the repository's **Actions** tab. Click the newest `Repair add-tracking-route` run with a green check, then the
+    **repair** job, then **Count repair attempts**. The log reads `Repair attempts used on #1: 0 of 2`, and
+    `actions/checkout@v4`, **Collect failed logs**, **Repair with Claude Code**, and **Push the fix** all finished after
+    **Count repair attempts**.
 
 ### Watch the limit stop a repair
 
-14. Open the second pull request, with both attempts already used. Its test calls a server the checks can't reach, so no
-    code fix can make it pass. In the video, Claude Code's two attempts are already on this pull request. Here you add both
-    labels yourself, so you don't pay for two more runs:
+14. Open the second pull request, with both attempts already used. The new test calls `https://sandbox.carrier.internal`,
+    a server GitHub Actions can't reach, so no code fix can make the test pass. In the demo, Claude Code's two attempts are
+    already on this pull request. Here you add both labels yourself, so you don't pay for two more Claude Code runs:
 
     ```shell
     gh pr create --head add-carrier-pickups --base main --title "Add carrier pickups" --body "Lets parcel-api book carrier pickups through the carrier's sandbox API." --label repair-attempt-1 --label repair-attempt-2
     ```
 
-15. Wait about a minute, then open it:
+15. Wait about a minute, then open pull request #2:
 
     ```shell
     gh pr view 2 --web
@@ -285,7 +301,7 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
 
     You should see **All checks have failed**, and a third label, `repair-limit-reached`.
 
-16. On the **Actions** tab, click the `Repair add-carrier-pickups` run, then its **repair** job, then **Count repair
+16. On the **Actions** tab, click the `Repair add-carrier-pickups` run, then the **repair** job, then **Count repair
     attempts**. You should see these two lines:
 
     ```text
@@ -293,11 +309,12 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
     Attempt limit reached. No repair this time.
     ```
 
-    Every step you gave a condition was skipped, so Claude Code never started.
+    After **Count repair attempts**, `actions/checkout@v4`, **Collect failed logs**, **Repair with Claude Code**, and
+    **Push the fix** all show as skipped, so Claude Code never started.
 
 ## Clean up
 
-1. Delete the repository, which also removes its pull requests, workflow runs, and secrets. The first command lets the GitHub
+1. Delete the repository, which also removes its pull requests, workflow runs, and secrets. The first command lets GitHub
    CLI delete repositories:
 
    ```shell
@@ -305,9 +322,9 @@ Go back to `claude-repair.yml` in your editor. Keep the spaces at the start of e
    gh repo delete <your GitHub username>/parcel-api-repair-loop
    ```
 
-   Type the repository name when it asks you to confirm.
+   Type the repository name when GitHub CLI asks you to confirm.
 
 2. Delete the personal access token at <https://github.com/settings/personal-access-tokens>.
-3. If you made an API key only for this demo, delete it in the Claude Console.
+3. If you made an API key only for this demo, delete the key in the Claude Console.
 4. If you installed the Claude GitHub App only for this demo, open <https://github.com/settings/installations>, click
-   **Configure** next to Claude, and uninstall it.
+   **Configure** next to Claude, and uninstall the app.
