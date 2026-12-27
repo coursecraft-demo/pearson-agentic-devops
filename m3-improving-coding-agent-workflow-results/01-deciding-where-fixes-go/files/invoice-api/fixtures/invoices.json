@@ -1,0 +1,5 @@
+[
+  { "id": "INV-1042", "customer": "Contoso", "subtotal": 103.1, "taxRatePercent": 8, "summary": "INV-1042 for Contoso: $103.10 + $8.25 tax = $111.35" },
+  { "id": "INV-1043", "customer": "Fabrikam", "subtotal": 56.35, "taxRatePercent": 7.25, "summary": "INV-1043 for Fabrikam: $56.35 + $4.09 tax = $60.44" },
+  { "id": "INV-1051", "customer": "Tailspin", "subtotal": 249.99, "taxRatePercent": 8.875, "summary": "INV-1051 for Tailspin: $249.99 + $22.19 tax = $272.18" }
+]
