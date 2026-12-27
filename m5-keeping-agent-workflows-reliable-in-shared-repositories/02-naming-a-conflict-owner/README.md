@@ -2,59 +2,54 @@
 
 ## What this demo shows
 
-You'll keep Claude, a coding agent, off a pull request that has a merge conflict, and hand the conflict to a named
-engineer instead. You do it with two new steps in the GitHub Actions workflow that runs Claude.
+You'll add a check to a GitHub Actions workflow so Claude Code skips a pull request with a merge conflict. When the check finds a conflict, the workflow assigns an engineer and names the conflicting file in a comment.
 
 ## What you need
 
 - Git 2.38 or later
 - GitHub CLI 2.25 or later
-- A web browser and a text editor
-- A GitHub account. A free one works. The repository you'll make is private, so its workflow runs use the GitHub Actions
-  minutes in your plan, and GitHub charges for usage past them.
-- A Claude Console account with API credit, and an API key you create at <https://platform.claude.com>. Anthropic charges
-  for the tokens Claude uses each time it runs. In this demo, Claude runs once.
+- A current web browser and a shell that runs the Git commands below. The demo uses Google Chrome and the `nano` editor.
+- A GitHub account. A free account works. Runs in the private repository use your plan's included minutes. GitHub bills extra runner minutes if you have a payment method on file. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- A [Claude Console](https://platform.claude.com) account with API credits and a Claude API key. Anthropic charges for the tokens Claude uses on the first request. The workflow skips Claude on the second request.
 
 ## Set up
 
 The `files` folder holds three versions of `ledger-api`, a small Python service that adds up payments:
 
-- `ledger-api-first`: the project before anyone changed it.
-- `ledger-api-pull-request`: the pull request's version, which rounds totals to cents.
-- `ledger-api`: the `main` branch when the demo starts, after a teammate's change to the same line.
+- `files/ledger-api-first` holds the files for the first commit.
+- `files/ledger-api-pull-request` holds the pull request branch, which rounds totals to cents.
+- `files/ledger-api` holds the starting `main` branch, where a teammate changed the same line.
 
-You'll turn them into a repository with a pull request that can't merge.
+You'll use the three versions to make a pull request with a merge conflict.
 
 ### 1. Make the repository
 
 1. Copy the `files` folder to a place you can edit, and open a terminal in your copy.
-2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and say yes when it asks to authenticate Git. The `workflow` scope
-   lets you push the workflow file:
+2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and choose **Yes** when GitHub CLI offers to authenticate Git.
+   The `workflow` scope lets you push the workflow file.
 
    ```shell
    gh auth login --scopes workflow
    ```
 
-3. If you've never used Git on this computer, tell it who you are:
-
-   ```shell
-   git config --global user.name "<your name>"
-   git config --global user.email "<your email>"
-   ```
-
-4. Make a working folder and commit the first version:
+3. Make a working folder and initialize Git. Run the rest of the terminal commands in the new `ledger-api-conflict` folder.
 
    ```shell
    cp -r ledger-api-first ledger-api-conflict
    cd ledger-api-conflict
    git init -b main
+   ```
+
+4. Set the name and email Git should put on the commits for this repository, then commit the first version.
+
+   ```shell
+   git config user.name "<your name>"
+   git config user.email "<your email>"
    git add .
    git commit -m "Initial ledger-api service"
    ```
 
-   Run every command after this one in the `ledger-api-conflict` folder.
-
-5. Commit the pull request's version on its own branch:
+5. Commit the pull request's version on its own branch.
 
    ```shell
    git switch -c claude/issue-6
@@ -81,8 +76,8 @@ You'll turn them into a repository with a pull request that can't merge.
 
 1. Go to <https://github.com/apps/claude> and install the Claude GitHub App on your account. Choose **Only select
    repositories** and pick `ledger-api-conflict`. If the app is already on your account, choose **Configure** and make
-   sure `ledger-api-conflict` is covered.
-2. Store your API key as a repository secret. Run this command, then paste `<your key>` when it asks:
+   sure the app has access to `ledger-api-conflict`.
+2. Store your API key as a repository secret. Run the command, then paste `<your key>` at the GitHub CLI prompt.
 
    ```shell
    gh secret set ANTHROPIC_API_KEY
@@ -100,6 +95,8 @@ You'll turn them into a repository with a pull request that can't merge.
    ```shell
    gh label create merge-conflict --color d73a4a --description "Pull request has merge conflicts"
    ```
+
+5. Open the repository's **Actions** tab. If GitHub shows **Enable Actions on this repository**, click the button. You should see **All workflows** with no runs yet.
 
 ### 3. Add the team's closed issues
 
@@ -138,9 +135,8 @@ The command prints the pull request's address, which ends in `/pull/8`.
 
 ## Steps
 
-1. Open the pull request in your browser and scroll down to the merge box. It says
-   `This branch has conflicts that must be resolved` and names `src/handlers/ledger.py`. On the right, nobody is listed
-   under **Assignees**.
+1. Open the pull request in your browser and scroll to the merge box. GitHub shows
+   `This branch has conflicts that must be resolved` and names `src/handlers/ledger.py`. Under **Assignees**, GitHub shows **No one**.
 
 2. Add this comment to the pull request:
 
@@ -148,18 +144,21 @@ The command prints the pull request's address, which ends in `/pull/8`.
    @claude Update the settlement_total docstring to say the total is rounded to cents.
    ```
 
-   Wait for the run to finish, which takes about a minute. The pull request goes from one commit to two. The conflict is
-   still there, and there's still no one under **Assignees**.
+   When the run finishes, look for a second commit. The merge box still names `src/handlers/ledger.py` and **Assignees** still shows **No one**.
 
-3. Open `.github/workflows/claude.yml` in your text editor. In the `Checkout repository` step, change `fetch-depth: 1` to
-   this, so the test merge has both branches' full history:
+3. Open the workflow in `nano`. The cursor starts on `fetch-depth: 1` in the `Checkout repository` step.
+
+   ```shell
+   nano -w +24 .github/workflows/claude.yml
+   ```
+
+   Replace the `fetch-depth` line with the line below so Git has both branches' full history for the test merge.
 
    ```yaml
              fetch-depth: 0
    ```
 
-4. Add this step between `Checkout repository` and `Run Claude Code`, with an empty line above and below it. It tries the
-   merge and saves whether there's a conflict, and in which files:
+4. Add the following step between `Checkout repository` and `Run Claude Code`, leaving a blank line on each side. `git merge-tree` tests the merge, and the step saves the result and any conflicting file names.
 
    ```yaml
          - name: Check branch conflicts
@@ -186,8 +185,7 @@ The command prints the pull request's address, which ends in `/pull/8`.
            if: steps.conflict.outputs.has_conflict != 'true'
    ```
 
-6. Add this step at the end of the file, with an empty line above it. It labels the pull request, assigns the owner, and
-   leaves a comment that names the conflicting file:
+6. Add the following step at the end of the file after a blank line. When the test merge finds a conflict, the workflow adds a label, assigns the engineer, and comments with the conflicting file names.
 
    ```yaml
          - name: Assign conflict owner
@@ -204,12 +202,13 @@ The command prints the pull request's address, which ends in `/pull/8`.
 
    Each `- name:` line starts six spaces in, like the ones already in the file.
 
-7. Save the file, then commit it and push it to `main`. GitHub reads the workflow from `main` when a comment starts it:
+7. In `nano`, press **Control+O**, **Return**, and **Control+X** to save and exit. Commit and push the workflow to `main`.
 
    ```shell
-   git commit -am "Gate Claude on conflicts and assign owner"
-   git push
+   git commit -am "Gate Claude on conflicts and assign owner" && git push
    ```
+
+   Git reports a change to one file and a push to `main`. GitHub reads the updated workflow from `main` for the next comment.
 
 8. Go back to the pull request and post the same comment again:
 
@@ -218,7 +217,7 @@ The command prints the pull request's address, which ends in `/pull/8`.
    ```
 
 9. When the run finishes, open the **Actions** tab, choose the newest run, and choose the `claude` job.
-   `Check branch conflicts` has a check mark, `Run Claude Code` was skipped, and `Assign conflict owner` has a check mark.
+   GitHub shows check marks next to `Check branch conflicts` and `Assign conflict owner`, and marks `Run Claude Code` as skipped.
 
 10. Open the pull request again. Your username is under **Assignees**, `merge-conflict` is under **Labels**, and there's a
     new comment:
@@ -227,9 +226,9 @@ The command prints the pull request's address, which ends in `/pull/8`.
     Merge conflict in src/handlers/ledger.py. Assigned @<your GitHub username> to resolve it.
     ```
 
-    The conflict is still there. The named engineer decides which change stays.
+    The merge box still shows the conflict. The assigned engineer decides which change to keep.
 
-Claude writes its reply and its commit message fresh on each run, so yours won't match the video exactly.
+Claude can use different wording in the first reply and commit message each time you run the demo.
 
 ## Clean up
 
@@ -238,10 +237,10 @@ Claude writes its reply and its commit message fresh on each run, so yours won't
 
    ```shell
    gh auth refresh --scopes delete_repo
-   gh repo delete <your GitHub username>/ledger-api-conflict
+   gh repo delete "<your GitHub username>/ledger-api-conflict"
    ```
 
-   Type the repository name when it asks you to confirm.
+   Follow the confirmation prompt to delete the repository.
 
 2. If you installed the Claude GitHub App only for this demo, open <https://github.com/settings/installations>, choose
    **Configure** next to Claude, and uninstall it.
