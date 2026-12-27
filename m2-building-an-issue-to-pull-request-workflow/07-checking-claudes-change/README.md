@@ -141,11 +141,13 @@ Your pull request may have different code or a different test count. Use the iss
    pytest tests/test_login.py
    ```
 
-   The demo shows `4 passed`, covering the two original tests and the two Claude added. In your run, check that all the tests pass. If a reviewer needs a result that names the blank-email test, rerun pytest on the same branch. Look for that test's `PASSED` line.
+   The demo shows `4 passed`, covering the two original tests and the two Claude added. In your run, check that all the tests pass. If a reviewer needs a result that names the blank-email test, rerun pytest on the same branch:
 
    ```shell
    pytest -v tests/test_login.py
    ```
+
+   Copy the line that names the blank-email test and shows `PASSED` into a pull request comment.
 
 If the file list, the code and the tests all match the issue, you have evidence for trusting the pull request. If one doesn't, the change isn't done, even though Claude's run finished.
 
