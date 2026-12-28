@@ -1,0 +1,47 @@
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  claude:
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    environment: agent
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+      id-token: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Log the comment
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: echo "$COMMENT_BODY"
+
+      - name: Write the test settings
+        env:
+          CARRIER_SETTINGS: ${{ vars.CARRIER_SETTINGS }}
+        run: echo "$CARRIER_SETTINGS" > .env
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          settings: |
+            {"permissions": {"deny": ["Read(./.env)", "Edit(./CLAUDE.md)"]}}
+          claude_args: |
+            --permission-mode acceptEdits
+            --allowedTools "Bash(npm test)"

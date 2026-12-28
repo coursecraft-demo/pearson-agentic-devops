@@ -1,0 +1,28 @@
+{
+  "zones": {
+    "1": {
+      "baseCents": 540,
+      "perLbCents": 155
+    },
+    "2": {
+      "baseCents": 640,
+      "perLbCents": 225
+    },
+    "3": {
+      "baseCents": 1270,
+      "perLbCents": 180
+    }
+  },
+  "fuelSurchargeRate": 0.095,
+  "residentialFeeCents": 345,
+  "invoices": [
+    {"zone": 1, "weightLbs": 35, "residential": true, "totalCents": 6909},
+    {"zone": 3, "weightLbs": 20, "residential": false, "totalCents": 5332},
+    {"zone": 3, "weightLbs": 12, "residential": true, "totalCents": 4133},
+    {"zone": 3, "weightLbs": 37, "residential": false, "totalCents": 8683},
+    {"zone": 1, "weightLbs": 24, "residential": true, "totalCents": 5042},
+    {"zone": 3, "weightLbs": 5, "residential": false, "totalCents": 2376},
+    {"zone": 1, "weightLbs": 40, "residential": true, "totalCents": 7758},
+    {"zone": 2, "weightLbs": 35, "residential": false, "totalCents": 9323}
+  ]
+}
