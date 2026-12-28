@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Add one numeric GitHub account ID to the empty approved list in the live marker workflow."""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+EMPTY_LIST = "fromJSON('[]')"
+DEFAULT_WORKFLOW = ".github/workflows/trigger-marker.yml"
+
+
+def main():
+    if len(sys.argv) != 2 or not re.fullmatch(r"[0-9]+", sys.argv[1]) or int(sys.argv[1]) <= 0:
+        raise SystemExit("usage: approve-account <numeric-github-account-id>")
+    account_id = sys.argv[1]
+    workflow_rel = os.environ.get("workflow", DEFAULT_WORKFLOW)
+
+    repo_root = Path.cwd().resolve()
+    target = (repo_root / workflow_rel).resolve()
+    try:
+        rel_path = target.relative_to(repo_root)
+    except ValueError:
+        raise SystemExit(f"approve-account: workflow path '{workflow_rel}' escapes repository root")
+    if not target.is_file():
+        raise SystemExit(f"approve-account: workflow file not found: {rel_path}")
+
+    content = target.read_text(encoding="utf-8")
+    count = content.count(EMPTY_LIST)
+    if count != 1:
+        raise SystemExit(
+            f"approve-account: expected exactly 1 '{EMPTY_LIST}' entry in {rel_path}, found {count}"
+        )
+
+    updated = content.replace(EMPTY_LIST, f"fromJSON('[{account_id}]')", 1)
+    with target.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(updated)
+    proc = subprocess.run(
+        ["git", "--no-pager", "diff", "-U1", "--", str(rel_path)],
+        timeout=15,
+    )
+    if proc.returncode != 0:
+        raise SystemExit(f"approve-account: git diff exited {proc.returncode}")
+
+
+if __name__ == "__main__":
+    main()

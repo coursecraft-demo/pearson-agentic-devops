@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Post an issue #1 comment via gh using the selected account and save lookup metadata."""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+STATE_DIR = Path.home() / ".cache" / "parcel-api-replay"
+STATE_FILE = STATE_DIR / "last-comment.json"
+WORKFLOW_NAME = "trigger-marker.yml"
+ISSUE_NUMBER = 1
+
+
+def redact(text, secrets):
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "[redacted]")
+    return text
+
+
+def run(cmd, env=None, secrets=(), timeout=30):
+    proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=timeout)
+    if proc.returncode != 0:
+        detail = redact((proc.stderr or proc.stdout).strip(), secrets)
+        raise SystemExit(f"comment-as: {cmd[0]} exited {proc.returncode}: {detail}")
+    return proc.stdout.strip()
+
+
+def repo_slug():
+    url = run(["git", "remote", "get-url", "origin"])
+    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
+    if not match:
+        raise SystemExit(f"comment-as: cannot parse GitHub repository from origin '{url}'")
+    return match.group(1)
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("outside", "maintainer") or not sys.argv[2]:
+        raise SystemExit("usage: comment-as <outside|maintainer> <comment>")
+    selector, body = sys.argv[1], sys.argv[2]
+    gh_token = os.environ.get("GH_TOKEN", "").strip()
+    if not gh_token:
+        raise SystemExit("comment-as: GH_TOKEN is not set in the shell environment")
+    if selector == "outside":
+        post_token = os.environ.get("OUTSIDE_TOKEN", "").strip()
+        if not post_token:
+            raise SystemExit("comment-as: OUTSIDE_TOKEN is not set in the shell environment")
+    else:
+        post_token = gh_token
+
+    secrets = (gh_token, post_token)
+    repo = repo_slug()
+    head_sha = run(["git", "rev-parse", "HEAD"], secrets=secrets)
+    base_env = dict(os.environ, GH_NO_UPDATE_NOTIFIER="1")
+    read_env = dict(base_env, GH_TOKEN=gh_token)
+    post_env = dict(base_env, GH_TOKEN=post_token)
+
+    runs_raw = run(
+        ["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW_NAME}/runs?per_page=100"],
+        env=read_env,
+        secrets=secrets,
+    )
+    prev_run_ids = [int(item["id"]) for item in json.loads(runs_raw).get("workflow_runs", [])]
+
+    comment_raw = run(
+        [
+            "gh",
+            "api",
+            "--method",
+            "POST",
+            f"repos/{repo}/issues/{ISSUE_NUMBER}/comments",
+            "-f",
+            f"body={body}",
+        ],
+        env=post_env,
+        secrets=secrets,
+    )
+    comment = json.loads(comment_raw)
+    state = {
+        "repo": repo,
+        "issue": ISSUE_NUMBER,
+        "selector": selector,
+        "actor": comment["user"]["login"],
+        "user_id": int(comment["user"]["id"]),
+        "association": comment["author_association"],
+        "comment_id": int(comment["id"]),
+        "comment_url": comment["html_url"],
+        "head_sha": head_sha,
+        "prev_run_ids": prev_run_ids,
+    }
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(STATE_DIR, 0o700)
+    tmp = STATE_DIR / "last-comment.json.tmp"
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, STATE_FILE)
+    print(comment["html_url"])
+
+
+if __name__ == "__main__":
+    main()

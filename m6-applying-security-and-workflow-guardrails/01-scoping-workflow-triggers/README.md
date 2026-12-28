@@ -2,63 +2,69 @@
 
 ## What this demo shows
 
-Make a Claude Code job in GitHub Actions run only when a new comment mentions `@claude` and comes from an owner, member, or collaborator. Check the job with a comment from a GitHub App and one from the repository owner.
+You'll restrict which GitHub accounts can start a coding agent's GitHub Actions job from a comment. You'll test the triggers against a read-only marker workflow using comments from a GitHub App and from your repository owner account, then compare the gate to a static Claude Code workflow example.
 
 ## What you need
 
-- Git 2.31 or later, GitHub CLI 2.40 or later, and a current Google Chrome browser.
-- Bash 3.2 or later and OpenSSL 1.1.1 or later (the OpenSSL-compatible `openssl` on macOS also works). Node.js 20 or later is optional for running the starter project’s test command.
-- A personal GitHub account and a Claude API account with billing enabled. Standard GitHub-hosted runners are free in public repositories. Anthropic charges for the tokens the Claude Code job uses. [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) and [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+- Git 2.31 or later, GitHub CLI 2.40 or later, Python 3.9 or later, and Google Chrome (or another current web browser).
+- Bash 3.2 or later (Zsh works too) and OpenSSL 1.1.1 or later (macOS `openssl` works too).
+- Node.js 20 or later is optional if you want to run `npm test` in `parcel-api-triggers`.
+- A personal GitHub account. Standard GitHub-hosted runners are free in public repositories, and creating a private GitHub App is free. See [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) for limits. No Claude API key or paid service is needed because the active workflow only prints a marker line. (The two Claude Code files under `examples/` stay inactive; turning either example on in a real repository would incur Anthropic API token charges.)
 
 ## Set up
 
-1. Copy `files/parcel-api-triggers` to a working folder, keeping `.github/workflows/claude.yml` at its original path. Open a terminal in the copy. Sign in as your GitHub account and authorize Git access.
+1. Copy `files/parcel-api-triggers`, `files/parcel-api-fixtures`, and `files/parcel-api-helpers` side by side into a working folder on your computer, keeping the folders and files inside each folder intact. Open a terminal inside `parcel-api-triggers` and sign in to GitHub CLI with workflow scope:
 
    ```bash
    gh auth login --hostname github.com --git-protocol https --web --scopes workflow
    ```
 
-2. With your Git commit name and email configured, initialize `main` and commit the four starter files.
+2. With your Git commit name and email configured, initialize `main` and commit the six starter files:
 
    ```bash
    git init -b main
+   git add -- .github/workflows/trigger-marker.yml examples/claude-permissive.yml examples/claude-gated.yml README.md package.json src/routes/shipments.ts
+   git commit -m 'Add marker workflow and static examples'
    ```
 
-   ```bash
-   git add -- .github/workflows/claude.yml README.md package.json src/routes/shipments.ts
-   ```
-
-   ```bash
-   git commit -m 'Add the parcel-api starter files'
-   ```
-
-3. Create and push a fresh public practice repository under your own account.
+3. Create and push a fresh public practice repository under your GitHub account:
 
    ```bash
    gh repo create parcel-api-triggers --public --source=. --remote=origin --push
    ```
 
-   In **Settings → Actions → General**, allow actions and choose **Read repository contents and packages permissions**. Keep the Claude API key out of the repository’s secrets until the guard is in place.
+   In **Settings → Actions → General** on GitHub, allow actions, select **Read repository contents and packages permissions**, leave pull request approval unchecked, and save. Keep repository Actions secrets empty.
 
-4. After the workflow appears in **Actions**, turn it off while you open issue #1.
+4. After `trigger-marker.yml` appears in **Actions**, turn the workflow off while you open issue #1 so opening the issue doesn't start a run:
 
    ```bash
-   gh workflow disable claude.yml
+   gh workflow disable trigger-marker.yml
    ```
 
-   In **Issues**, open **Format delivery dates in local time** with this body:
+   In **Issues**, open a new issue titled **Format delivery dates in local time** with the following body:
 
    > Update formatDeliveryDate in src/routes/shipments.ts to accept an optional timeZone string (defaulting to UTC) and return a readable date string in that time zone.
 
-   Check that the issue is open and has no comments, then turn the workflow back on.
+   Wait a few seconds for GitHub to drop the `issues` event, confirm issue #1 is open with zero comments, and turn the workflow back on:
 
    ```bash
-   gh workflow enable claude.yml
+   gh workflow enable trigger-marker.yml
    ```
 
-5. In [GitHub Apps settings](https://github.com/settings/apps), register a private GitHub App with a unique name and your practice repository as its homepage. Turn off webhooks. Set **Issues** to **Read and write** and leave **Metadata** at **Read-only**. Leave all other repository permissions off. Choose **Only on this account**, then install it on just `parcel-api-triggers`. Generate a private key, save the PEM outside the repository, and copy the app’s Client ID.
+5. In [GitHub Apps settings](https://github.com/settings/apps), click **New GitHub App**. Give the app a unique name and enter your `parcel-api-triggers` repository URL as the homepage URL. Clear **Active** under **Webhook**. Under **Repository permissions**, set **Issues** to **Read and write** and leave **Metadata** at **Read-only**; leave all other permissions at **No access**. Select **Only on this account** and create the app. Install the app on **Only select repositories** and choose `parcel-api-triggers`. Generate a private key, save the `.pem` file outside `parcel-api-triggers`, and copy the app's **Client ID**.
 
-6. In the same terminal, replace the two placeholders and run this block to sign in as the app and get its one-hour installation token. GitHub CLI keeps using your owner account for commands without `GH_TOKEN`.
+6. In the same terminal inside `parcel-api-triggers`, export your session variables and add the copied `files/parcel-api-helpers/bin` folder to `PATH`:
+
+   ```bash
+   export GH_TOKEN="$(gh auth token)"
+   export GH_NO_UPDATE_NOTIFIER=1
+   export workflow='.github/workflows/trigger-marker.yml'
+   export fixtures="$(cd ../parcel-api-fixtures && pwd)"
+   chmod +x ../parcel-api-helpers/bin/*
+   export PATH="$(cd ../parcel-api-helpers/bin && pwd):$PATH"
+   ```
+
+7. Replace the two placeholders and run the commands below to mint a one-hour installation token for the GitHub App and export `OUTSIDE_TOKEN` (commands without `OUTSIDE_TOKEN` keep using your owner token in `GH_TOKEN`):
 
    ```bash
    app_client_id='<your GitHub App Client ID>'
@@ -74,93 +80,148 @@ Make a Claude Code job in GitHub Actions run only when a new comment mentions `@
    installation_id=$(GH_TOKEN="$app_jwt" gh api "repos/$repo/installation" --jq .id)
    OUTSIDE_TOKEN=$(GH_TOKEN="$app_jwt" gh api -X POST \
      "app/installations/$installation_id/access_tokens" --jq .token)
+   export OUTSIDE_TOKEN
    unset app_jwt signature
    ```
 
 ## Steps
 
-1. Read the starter workflow. Find the issue, pull request, and comment triggers and the `allowed_non_write_users` input.
+1. Read the static permissive Claude Code example (kept outside `.github/workflows/` so GitHub Actions won't run the example):
 
    ```bash
-   cat .github/workflows/claude.yml
+   cat examples/claude-permissive.yml
    ```
 
-2. Post from the app. The command prints a link to the new comment.
+   You should see all 21 lines, including the `issues`, `pull_request_target`, and `issue_comment` triggers and `allowed_non_write_users: "*"`.
+
+2. Read the active marker workflow:
 
    ```bash
-   GH_TOKEN="$OUTSIDE_TOKEN" gh issue comment 1 --body '@claude please fix this'
+   cat "$workflow"
    ```
 
-   Refresh **Actions** until the app’s new run appears. Open it and check that the `claude` job started. The job can fail while the Claude API key is unset.
+   You should see all 17 lines of `.github/workflows/trigger-marker.yml`: the same broad triggers, one `marker` job with `contents: read`, and a single step running `echo 'marker job started'`.
 
-3. Replace the workflow with the guarded version.
+3. Post an `@claude` comment on issue #1 from the GitHub App:
 
    ```bash
-   cat <<'EOF' > .github/workflows/claude.yml
-   name: Claude Code
-
-   on:
-     issue_comment:
-       types: [created]
-     pull_request_review_comment:
-       types: [created]
-
-   jobs:
-     claude:
-       if: |
-         contains(github.event.comment.body, '@claude') &&
-         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
-           github.event.comment.author_association)
-       runs-on: ubuntu-latest
-       steps:
-         - name: Check out repository
-           uses: actions/checkout@v4
-         - name: Run Claude Code
-           uses: anthropics/claude-code-action@v1
-           with:
-             anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-             github_token: ${{ secrets.GITHUB_TOKEN }}
-   EOF
+   comment-as outside 'Please check this, @claude.'
    ```
+
+   The `comment-as` helper prints the new issue comment URL.
+
+4. Wait for the marker workflow run and print the result:
+
+   ```bash
+   show-marker
+   ```
+
+   You should see six lines: `event: issue_comment`, `association: NONE`, `job: marker`, `conclusion: success`, `steps: 3`, and `log: marker job started`.
+
+5. Copy the gated marker workflow (with an empty approved list) over the active workflow:
+
+   ```bash
+   cp "$fixtures/marker-gated.yml" "$workflow"
+   ```
+
+   The prompt returns with no output.
+
+6. Inspect the diff:
 
    ```bash
    git --no-pager diff -U1
    ```
 
-   The diff should show two new-comment triggers, the job’s author and mention check, and the removal of `allowed_non_write_users`.
+   The diff drops `issues` and `pull_request_target`, keeps `issue_comment`, adds `pull_request_review_comment` (both using `types: [created]`), and adds an `if:` condition checking for `@claude` and the commenter's numeric user ID in `fromJSON('[]')`.
+
+7. Commit and push the gated workflow to `main`:
 
    ```bash
-   git commit -am 'Restrict workflow triggers'
+   git commit -am "Restrict marker triggers" && git push
    ```
+
+   Git shows the commit and the push to `main`, the default branch GitHub uses for comment events.
+
+8. Repeat the same comment from the GitHub App:
 
    ```bash
-   git push
+   comment-as outside 'Please check this, @claude.'
    ```
 
-   Check that `main` on GitHub has the new commit.
+   The helper prints a second comment URL on issue #1.
 
-4. Post the same comment as the app again.
+9. Check the new marker run:
 
    ```bash
-   GH_TOKEN="$OUTSIDE_TOKEN" gh issue comment 1 --body '@claude please fix this'
+   show-marker
    ```
 
-   Open the new run in **Actions**. The `claude` job should say **Skipped**, with no steps or run time.
+   You should see `event: issue_comment`, `association: NONE`, `job: marker`, `conclusion: skipped`, and `steps: 0`.
 
-5. In **Settings → Actions → General → Workflow permissions**, choose **Read and write permissions** and save. Create a Claude API key for this exercise and enter it at the secret prompt.
+10. Post the same comment from your repository owner account:
 
-   ```bash
-   gh secret set ANTHROPIC_API_KEY
-   ```
+    ```bash
+    comment-as maintainer 'Please check this, @claude.'
+    ```
 
-   Comment from the repository owner’s GitHub CLI login.
+    The helper prints the maintainer comment URL on issue #1.
 
-   ```bash
-   gh issue comment 1 --body '@claude please fix this'
-   ```
+11. Check the new run for the owner comment:
 
-   Open the newest run in **Actions**. The owner’s comment should start the `claude` job.
+    ```bash
+    show-marker
+    ```
+
+    You should see `event: issue_comment`, `association: OWNER`, `job: marker`, `conclusion: skipped`, and `steps: 0` because `fromJSON('[]')` is still empty.
+
+12. Look up your numeric GitHub account ID (replace the placeholder with your GitHub username):
+
+    ```bash
+    gh api users/<your GitHub username> --jq .id
+    ```
+
+    GitHub CLI prints your numeric account ID.
+
+13. Add your numeric GitHub account ID to the approved list (replace the placeholder with the number printed in step 12):
+
+    ```bash
+    approve-account <your GitHub account ID>
+    ```
+
+    The `approve-account` helper prints a diff replacing `fromJSON('[]')` with `fromJSON('[<your GitHub account ID>]')`.
+
+14. Commit and push the approved ID to `main`:
+
+    ```bash
+    git commit -am "Approve maintainer account" && git push
+    ```
+
+    Git shows the commit and the push to `main`.
+
+15. Post the maintainer comment again:
+
+    ```bash
+    comment-as maintainer 'Please check this, @claude.'
+    ```
+
+    The helper prints the new comment URL on issue #1.
+
+16. Check the new run after approving your ID:
+
+    ```bash
+    show-marker
+    ```
+
+    You should see `event: issue_comment`, `association: OWNER`, `job: marker`, `conclusion: success`, `steps: 3`, and `log: marker job started`.
+
+17. Read the static gated Claude Code example:
+
+    ```bash
+    cat examples/claude-gated.yml
+    ```
+
+    You should see all 22 lines showing both `created` comment triggers, the same `@claude` and `fromJSON('[]')` condition on the `claude` job, and no `allowed_non_write_users` setting.
 
 ## Clean up
 
-Uninstall the GitHub App from your account’s **Installed GitHub Apps** settings, then delete its registration under **Developer settings → GitHub Apps → Advanced**. Delete its downloaded PEM and close the terminal to discard the token. In the practice repository’s **Settings → General → Danger Zone**, delete the repository. Revoke the exercise’s API key in the Claude Console.
+Uninstall the GitHub App under **Settings → Applications → Installed GitHub Apps** on GitHub, then delete the app registration under **Settings → Developer settings → GitHub Apps → Advanced**. Delete your downloaded `.pem` file, remove `~/.cache/parcel-api-replay` (where `comment-as` saves the last comment ID), and close the terminal to clear `GH_TOKEN` and `OUTSIDE_TOKEN`. In `parcel-api-triggers` on GitHub, open **Settings → General → Danger Zone** and delete the repository.

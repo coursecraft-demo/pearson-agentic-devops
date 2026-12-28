@@ -1,0 +1,17 @@
+name: Trigger marker
+
+on:
+  issues:
+    types: [opened, edited]
+  pull_request_target:
+  issue_comment:
+    types: [created]
+
+jobs:
+  marker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Print marker
+        run: echo 'marker job started'

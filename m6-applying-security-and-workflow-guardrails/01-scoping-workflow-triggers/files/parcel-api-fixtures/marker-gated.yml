@@ -1,0 +1,19 @@
+name: Trigger marker
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  marker:
+    if: |
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('[]'), github.event.comment.user.id)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Print marker
+        run: echo 'marker job started'

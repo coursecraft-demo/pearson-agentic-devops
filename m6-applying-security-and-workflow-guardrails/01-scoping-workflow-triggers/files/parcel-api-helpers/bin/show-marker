@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Wait for the new marker workflow run tied to the last comment-as post and print summary lines."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE_FILE = Path.home() / ".cache" / "parcel-api-replay" / "last-comment.json"
+WORKFLOW_NAME = "trigger-marker.yml"
+JOB_NAME = "marker"
+MARKER_TEXT = "marker job started"
+WAIT_SECONDS = 180
+
+
+def redact(text, secrets):
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "[redacted]")
+    return text
+
+
+def run(cmd, env=None, secrets=(), timeout=45, allow_nonzero=False):
+    proc = subprocess.run(cmd, env=env, text=True, capture_output=True, timeout=timeout)
+    if proc.returncode != 0 and not allow_nonzero:
+        detail = redact((proc.stderr or proc.stdout).strip(), secrets)
+        raise SystemExit(f"show-marker: {cmd[0]} exited {proc.returncode}: {detail}")
+    return proc
+
+
+def main():
+    if len(sys.argv) != 1:
+        raise SystemExit("usage: show-marker")
+    if not STATE_FILE.is_file():
+        raise SystemExit("show-marker: no recorded comment found; run comment-as first")
+    gh_token = os.environ.get("GH_TOKEN", "").strip()
+    if not gh_token:
+        raise SystemExit("show-marker: GH_TOKEN is not set in the shell environment")
+    secrets = (gh_token, os.environ.get("OUTSIDE_TOKEN", "").strip())
+    env = dict(os.environ, GH_TOKEN=gh_token, GH_NO_UPDATE_NOTIFIER="1")
+
+    state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    repo = state["repo"]
+    actor = state["actor"]
+    head_sha = state["head_sha"]
+    comment_id = int(state["comment_id"])
+    prev_ids = {int(value) for value in state.get("prev_run_ids", [])}
+
+    comment_raw = run(
+        ["gh", "api", f"repos/{repo}/issues/comments/{comment_id}"],
+        env=env,
+        secrets=secrets,
+    ).stdout
+    comment = json.loads(comment_raw)
+    comment_actor = (comment.get("user") or {}).get("login")
+    if comment_actor != actor:
+        raise SystemExit(
+            f"show-marker: comment {comment_id} belongs to '{comment_actor}', expected '{actor}'"
+        )
+    association = comment.get("author_association") or "UNKNOWN"
+
+    deadline = time.monotonic() + WAIT_SECONDS
+    target_run = None
+    while time.monotonic() < deadline:
+        runs_raw = run(
+            [
+                "gh",
+                "api",
+                f"repos/{repo}/actions/workflows/{WORKFLOW_NAME}/runs?event=issue_comment&per_page=30",
+            ],
+            env=env,
+            secrets=secrets,
+        ).stdout
+        candidates = []
+        for candidate in json.loads(runs_raw).get("workflow_runs", []):
+            cid = int(candidate["id"])
+            if cid in prev_ids:
+                continue
+            if candidate.get("event") != "issue_comment":
+                continue
+            if candidate.get("head_sha") != head_sha:
+                continue
+            run_actor = (candidate.get("actor") or {}).get("login")
+            trigger_actor = (candidate.get("triggering_actor") or {}).get("login")
+            if actor in (run_actor, trigger_actor):
+                candidates.append(candidate)
+        if len(candidates) > 1:
+            ids = ", ".join(str(item["id"]) for item in candidates)
+            raise SystemExit(
+                f"show-marker: multiple new marker runs matched {actor} at {head_sha}: {ids}"
+            )
+        if len(candidates) == 1:
+            target_run = candidates[0]
+            break
+        time.sleep(2)
+
+    if target_run is None:
+        raise SystemExit(
+            f"show-marker: timed out waiting for a new issue_comment marker run for {actor} at {head_sha}"
+        )
+
+    run_id = int(target_run["id"])
+    while target_run.get("status") != "completed":
+        if time.monotonic() >= deadline:
+            raise SystemExit(
+                f"show-marker: marker run {run_id} did not complete within {WAIT_SECONDS}s"
+            )
+        time.sleep(2)
+        target_run = json.loads(
+            run(["gh", "api", f"repos/{repo}/actions/runs/{run_id}"], env=env, secrets=secrets).stdout
+        )
+
+    jobs_raw = run(
+        ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=20"],
+        env=env,
+        secrets=secrets,
+    ).stdout
+    matching_jobs = [job for job in json.loads(jobs_raw).get("jobs", []) if job.get("name") == JOB_NAME]
+    if len(matching_jobs) != 1:
+        raise SystemExit(
+            f"show-marker: expected exactly one '{JOB_NAME}' job in run {run_id}, found {len(matching_jobs)}"
+        )
+    job = matching_jobs[0]
+    conclusion = job.get("conclusion") or "unknown"
+    step_count = len(job.get("steps") or [])
+
+    print(f"event: {target_run.get('event', '')}")
+    print(f"association: {association}")
+    print(f"job: {JOB_NAME}")
+    print(f"conclusion: {conclusion}")
+    print(f"steps: {step_count}")
+
+    if conclusion == "success":
+        log_output = None
+        last_error = ""
+        for attempt in range(6):
+            proc = run(
+                ["gh", "run", "view", str(run_id), "--repo", repo, "--log"],
+                env=env,
+                secrets=secrets,
+                timeout=45,
+                allow_nonzero=True,
+            )
+            if proc.returncode == 0:
+                log_output = proc.stdout
+                break
+            last_error = redact((proc.stderr or proc.stdout).strip(), secrets)
+            if attempt < 5:
+                time.sleep(2)
+        if log_output is None:
+            raise SystemExit(f"show-marker: failed to read log for run {run_id}: {last_error}")
+
+        found = False
+        for line in log_output.splitlines():
+            parts = line.split("\t", 2)
+            if len(parts) == 3:
+                if parts[0] == JOB_NAME and re.search(rf"Z {re.escape(MARKER_TEXT)}$", parts[2]):
+                    found = True
+                    break
+            elif line.strip() == MARKER_TEXT:
+                found = True
+                break
+        if not found:
+            raise SystemExit(
+                f"show-marker: marker run {run_id} succeeded but '{MARKER_TEXT}' was not found in its job log"
+            )
+        print(f"log: {MARKER_TEXT}")
+
+
+if __name__ == "__main__":
+    main()
