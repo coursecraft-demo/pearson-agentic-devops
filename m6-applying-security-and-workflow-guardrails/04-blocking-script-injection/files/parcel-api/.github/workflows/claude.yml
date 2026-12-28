@@ -1,0 +1,21 @@
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  claude:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Log the comment
+        run: echo "${{ github.event.comment.body }}"
+
+      - name: Run Claude Code
+        if: contains(github.event.comment.body, '@claude')
+        uses: anthropics/claude-code-action@v1
