@@ -13,7 +13,7 @@ You'll add time, turn, and spend limits to a GitHub Actions workflow that runs C
 - A GitHub account where you can create a public repository, install the [Claude GitHub App](https://github.com/apps/claude), and add environment secrets and repository variables
 - An Anthropic Console account with an API key (`ANTHROPIC_API_KEY`) and API credit
 
-**Costs.** Anthropic charges per token for three Claude Code workflow runs: the baseline one-function fix on issue #1, the uncapped shipping-rate run on issue #2, and the capped shipping-rate run on issue #3. Across the demo's reference runs, the three runs totaled roughly $2.75 to $3.50 (live model runs vary). GitHub Actions runner minutes are free on public repositories; a private repository counts runner minutes against your plan's allowance and bills overages.
+**Costs.** Anthropic charges per token for three Claude Code workflow runs: the baseline one-function fix on issue #1, the uncapped shipping-rate run on issue #2, and the capped shipping-rate run on issue #3. Expect roughly $2.50 to $4 for all three. Claude Code works differently each time, so your cost will vary. GitHub Actions runner minutes are free on public repositories; a private repository counts runner minutes against your plan's allowance and bills overages.
 
 ## Set up
 
@@ -57,7 +57,7 @@ The `files/parcel-api` folder holds the complete starting state of `main` once t
    When a tracking number doesn't exist, `trackingStatus` in `src/tracking.js` throws "Not found" and doesn't say which shipment. Put the tracking number in the message.
    ```
 
-   Comment `@claude` on issue #1 and wait for the `Claude Code` workflow's `claude` job to finish with a green check mark. Under the **Run Claude Code** step in the job log, confirm the job succeeded in under 15 minutes, fewer than 25 turns, and under $1.50 (reference runs: under a minute or two, about 10 to 11 turns, and roughly $0.15 to $0.20). Keep the link to issue #1's `claude` job log handy for comparison.
+   Comment `@claude` on issue #1 and wait for the `Claude Code` workflow's `claude` job to finish with a green check mark. Under the **Run Claude Code** step in the job log, confirm the job succeeded in under 15 minutes, fewer than 25 turns, and under $1.50 (expect a minute or two, about 10 to 13 turns, and roughly $0.15 to $0.20). Keep the link to issue #1's `claude` job log handy for comparison.
 
 4. Copy the 24 December invoice files from `files/parcel-api/data/` into your working `parcel-api/data/` folder, commit the invoices, and push `main`:
 
@@ -95,7 +95,7 @@ The `files/parcel-api` folder holds the complete starting state of `main` once t
    @claude
    ```
 
-   Open the **Actions** tab and pick the `Claude Code` run started by your GitHub username for issue #2 (skip any skipped run from `claude[bot]`). Open the `claude` job and wait for the job to finish. On issue #2, Claude Code's finished comment should start with `Claude finished`, report 20 of 24 carriers fixed, name `beacon`, `lakeside`, `meridian`, and `sparrow` as still failing, and say nothing was pushed because the tests for the four carriers still fail.
+   Open the **Actions** tab and pick the `Claude Code` run started by your GitHub username for issue #2 (skip any skipped run from `claude[bot]`). Open the `claude` job and wait for the job to finish. On issue #2, Claude Code's finished comment should start with `Claude finished`, report 20 of 24 carriers fixed, name `beacon`, `lakeside`, `meridian`, and `sparrow` as still failing, and say nothing was pushed because the tests for the four carriers still fail. Your count can differ a little, because Claude Code works differently each time.
 
 2. **Check the uncapped job's turns and cost.** In the `claude` job log for issue #2, expand **Run Claude Code** and search the log for:
 
@@ -103,9 +103,9 @@ The `files/parcel-api` folder holds the complete starting state of `main` once t
    num_turns
    ```
 
-   The search should read `1/1`, with `num_turns` and `total_cost_usd` visible together. Expect several minutes elapsed, roughly 100 turns, and roughly $2 or more in estimated API cost (reference runs took 7 to 10 minutes, 97 to 102 turns, and $1.98 to $2.35).
+   The search should read `1/1`, with `num_turns` and `total_cost_usd` visible together. Expect several minutes elapsed, roughly 100 turns, and roughly $2 or more in estimated API cost.
 
-3. **Compare issue #1's routine job.** Switch to issue #1's finished `claude` job log (with **Run Claude Code** expanded and searched for `num_turns`). The routine one-function fix finished in around a minute, used about 10 to 11 turns, and cost roughly $0.15 to $0.20.
+3. **Compare issue #1's routine job.** Switch to issue #1's finished `claude` job log (with **Run Claude Code** expanded and searched for `num_turns`). The routine one-function fix finished in around a minute, used about 10 to 13 turns, and cost roughly $0.15 to $0.20.
 
 4. **Add a 15-minute job timeout to `.github/workflows/claude.yml`.** In GitHub's web editor for `.github/workflows/claude.yml`, notice no `timeout-minutes` line sits under `runs-on: ubuntu-latest` (so GitHub Actions allows its 360-minute default). On line 16, right under `runs-on: ubuntu-latest` and above `environment: agent`, insert this line with four leading spaces:
 
@@ -138,7 +138,7 @@ The `files/parcel-api` folder holds the complete starting state of `main` once t
    @claude
    ```
 
-   Open the **Actions** tab, pick the `Claude Code` run started by your GitHub username for issue #3, open the `claude` job, and wait for the job to finish. On issue #3, Claude Code's comment should start with `Claude encountered an error`, show a duration of a few minutes, and include a **View job** link above the checklist. Because other failures share the same heading (and live runs occasionally stop early after Claude reads the limits in `.github/workflows/claude.yml`), check the job log next.
+   Open the **Actions** tab, pick the `Claude Code` run started by your GitHub username for issue #3, open the `claude` job, and wait for the job to finish. On issue #3, Claude Code's comment should start with `Claude encountered an error`, show a duration of a few minutes, and include a **View job** link above the checklist. Other failures share the same heading, so check the job log next.
 
 8. **Find which limit ended the run.** In issue #3's `claude` job log, expand **Run Claude Code** and search the log for:
 
@@ -146,7 +146,9 @@ The `files/parcel-api` folder holds the complete starting state of `main` once t
    error_max_turns
    ```
 
-   The search should read `1/1` on `"subtype": "error_max_turns"`. Just below the subtype line, you should see `"num_turns": 26` (one above the 25-turn cap), a lower `"total_cost_usd"` than issue #2's uncapped run (reference runs cost $0.61 to $0.85), and two red error lines ending with `Reached maximum number of turns (25)`.
+   The search should read `1/1` on `"subtype": "error_max_turns"`. Just below the subtype line, you should see `"num_turns": 26` (one above the 25-turn cap), a lower `"total_cost_usd"` than issue #2's uncapped run (expect roughly $0.50 to $1.15), and two red error lines ending with `Reached maximum number of turns (25)`.
+
+   If the search finds nothing, the turn cap didn't end your run. Claude Code sometimes reads the limits in `.github/workflows/claude.yml` and stops early by itself. Open another issue with the same title and body, comment `@claude`, and check the new job log. Each extra run adds to your API cost.
 
 9. **Confirm Claude Code pushed no branch.** Scroll slightly below the red error lines in the same `Run Claude Code` log. You should see two lines stating `Branch claude/issue-3-<timestamp> does not exist remotely` and `Branch claude/issue-3-<timestamp> does not exist remotely, no branch link will be added`, confirming nothing was pushed for issue #3.
 
