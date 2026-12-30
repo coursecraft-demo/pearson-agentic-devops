@@ -48,7 +48,7 @@ A GitHub Free account is enough. This exercise makes no Anthropic API calls. Run
 4. Create a private repository in your GitHub account and push `main`.
 
    ```bash
-   gh repo create checkdesk --private --source=. --remote=origin --push
+   gh repo create checkdesk-issue-scoping --private --source=. --remote=origin --push
    ```
 
 5. Create and activate a virtual environment. Use the command for your installed Python if it is newer than 3.15.
@@ -65,7 +65,7 @@ A GitHub Free account is enough. This exercise makes no Anthropic API calls. Run
    python -m pip install "pytest>=9.2,<10"
    ```
 
-6. Sign in to GitHub in Chrome, open your private `checkdesk` repository, and go to **Issues**. Create an issue with this title and body.
+6. Sign in to GitHub in Chrome, open your private `checkdesk-issue-scoping` repository, and go to **Issues**. Create an issue with this title and body.
 
    ```text
    Fix the login error
@@ -129,8 +129,8 @@ A GitHub Free account is enough. This exercise makes no Anthropic API calls. Run
    - [ ] Run `pytest -v tests/test_login.py` and paste the new test’s `PASSED` line into the pull request.
    ```
 
-7. Click **Save**. Check that GitHub shows the goal, both file limits, and three unchecked boxes. Saving the issue edits leaves the workflow idle.
+7. Click **Save**. Check that GitHub shows the goal, both file limits, and three unchecked boxes. The Claude Code workflow runs when an issue is opened or assigned, so saving your edits starts no run.
 
 ## Clean up
 
-When you're finished with this copy, open the repository's **Settings** on GitHub. Under **Danger Zone**, choose **Delete this repository** and confirm the repository name. The issue goes with it. Delete your local copy of `checkdesk` to remove the files and virtual environment.
+When you're finished, open the `checkdesk-issue-scoping` repository's **Settings** on GitHub. Under **Danger Zone**, choose **Delete this repository** and confirm the repository name. The issue goes with it. Delete your local copy of `checkdesk` to remove the files and virtual environment.
