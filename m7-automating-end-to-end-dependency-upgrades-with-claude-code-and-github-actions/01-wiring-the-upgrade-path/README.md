@@ -12,7 +12,7 @@ still requires passing tests and a code owner's approval.
 
 - A macOS or Linux terminal. On Windows, use Windows Subsystem for Linux (WSL).
 - Git 2.31 or later
-- GitHub CLI (`gh`) 2.0 or later
+- GitHub CLI (`gh`) 2.97 or later
 - Google Chrome or another current web browser
 - A GitHub account. A free GitHub account works. The repository you'll create is public, so GitHub doesn't charge for
   workflow runs.
@@ -157,7 +157,9 @@ small TypeScript package-delivery service on version 2.4.7 of `winston`, a loggi
 2. Click **Actions** right away. (After Claude posts a comment on issue #1, a skipped `Claude Code #2` run appears above
    `Claude Code #1`.) `Logging upgrade` tops the list as `Claude Code #1` (`Queued`, then `In progress`).
 
-3. Open `Logging upgrade` (`Claude Code #1`), click the `claude` job under **All jobs**, and expand **Run Claude Code**.
+3. Open `Logging upgrade` (`Claude Code #1`) and click the `claude` job under **All jobs**. If the **Run Claude Code**
+   step is closed, click **Run Claude Code** to expand the step. GitHub may already have the step open while the job
+   runs, and a click would close the step.
 
 4. Press `Command-F` (macOS) or `Control-F` (Linux or WSL) and search for:
 
@@ -579,7 +581,8 @@ before editing `.github/workflows/claude-repair.yml`.
    should see the same `scripts/log-smoke.ts(4,11): error TS2339: Property 'setLevels' does not exist on type 'typeof winston'.`
    error.
 
-9. Open the matching `Claude Repair` run's `repair` job log. You should see
+9. Open the matching `Claude Repair` run's `repair` job log and expand **Repair with Claude Code**. GitHub keeps the steps
+   of a passed job closed. You should see
    `Actor claude[bot] is in allowed_bots list, skipping human actor check`, followed by git setup, installing Claude
    Code, and Claude Code initializing against the failed run.
 
