@@ -67,7 +67,13 @@ GitHub Actions runs Claude Code. In a private repository, each run uses minutes 
 
    You should see the address of your comment on issue #1.
 
-9. Open issue #1 on GitHub and wait about a minute. Claude's comment appears under your comment and changes to "Claude finished". Claude writes a new comment on each run, so the wording differs from the demo's, but most runs report the tax fix and a new `roundToNearestCent` helper in the shared file `src/utils/currency.js`. If Claude leaves `src/utils/currency.js` unchanged on the first run, delete `invoice-api-preview` as shown in **Clean up** step 1 and repeat steps 3 to 9 to match the demo's starting state. Click **Create PR** in Claude's comment and create the pull request so pull request #2 is open before you start.
+9. Open issue #1 on GitHub and wait about a minute. Claude's comment appears under your comment and changes to "Claude finished". Claude writes a new comment on each run, so the wording differs from the demo's, but most runs report the tax fix and a new `roundToNearestCent` helper in the shared file `src/utils/currency.js`. Click **Create PR** in Claude's comment and create the pull request, so pull request #2 is open before you start.
+
+   If Claude leaves `src/utils/currency.js` unchanged on the first run, delete `invoice-api-preview` as shown in **Clean up** step 1. Then remove the deleted repository's address from your local copy, and repeat steps 3 to 9:
+
+   ```bash
+   git remote remove origin
+   ```
 
 10. In Cursor, open the Command Palette (Command-Shift-P, or Ctrl-Shift-P on Windows and Linux), run **Preferences: Open User Settings (JSON)**, and add these three settings right after the opening brace (omit the last comma if your settings file has no other entries), so that Commit takes every change and Sync Changes pushes without asking first:
 
@@ -139,7 +145,7 @@ Both unit tests pass, because neither unit test catches the tax bug.
    ```
 
 6. Wait on the issue page without reloading while Claude Code runs in GitHub Actions. Claude's comment appears and changes in place to "Claude finished", with every checklist item ticked, `npm test` and `npm run test:integration` among them.
-7. Read Claude's finished comment. Claude's wording differs from run to run, but the comment should report both test commands passing, INV-1042 showing $8.25 tax, and only `src/billing/rounding.js` and `tests/integration/rounding.test.js` changed. The comment should also report `src/utils/currency.js` unchanged, giving the `CLAUDE.md` rule about `src/utils/`, the fact that the issue didn't name `src/utils/currency.js`, and a discount test that relies on the shared helper as reasons. The demo stops on Claude's second comment. If you want to review the diff as a pull request on GitHub, click **Create PR** in Claude's comment.
+7. Read Claude's finished comment. Claude's wording differs from run to run, but the comment should report both test commands passing, INV-1042 showing $8.25 tax, and only `src/billing/rounding.js` and `tests/integration/rounding.test.js` changed. The comment should also report `src/utils/currency.js` unchanged, giving two reasons: the `CLAUDE.md` rule about `src/utils/`, and a discount test that relies on the shared helper. The demo stops on Claude's second comment. If you want to review the diff as a pull request on GitHub, click **Create PR** in Claude's comment.
 
 ## Clean up
 
