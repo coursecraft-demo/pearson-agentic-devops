@@ -124,7 +124,7 @@ Confirm the starting state: `main` is the only branch with one commit, issue #1 
    claude_args: |
    ```
 
-   Line 39 opens indented two spaces farther in under `claude_args`. Next, type line 39 and press Enter. Keep the opening words `Instead of posting a Create a PR link`; without those opening words, a test run posted only a **Create PR** link even with `Bash(gh pr:*)` allowed:
+   Line 39 opens indented two spaces farther in under `claude_args`. Next, type line 39 and press Enter. Keep the opening words `Instead of posting a Create a PR link`; without those opening words, Claude Code can post only a **Create PR** link even with `Bash(gh pr:*)` allowed:
 
    ```text
    --append-system-prompt "Instead of posting a Create a PR link, run gh pr create after pushing to open the pull request yourself. Use three sections: What changed, Checks run, and Needs human review (edge cases to check)."
@@ -164,7 +164,12 @@ Confirm the starting state: `main` is the only branch with one commit, issue #1 
 
 13. Click **Checks**, click **Tests** in the sidebar, and click **test** under **All jobs**. Expand **Integration tests** first, then expand **Unit tests** so **Unit tests** stays put while expanding. Scroll to the `tests`, `pass`, and `fail 0` lines in each log and verify both pass counts match the numbers in **Checks run**.
 
-14. Return to the pull request description and read the refund item under **Needs human review (edge cases to check)**, noting that `Math.round` rounds a negative half cent toward zero. Open **Files changed**, find the `Math.round` line in `src/billing/rounding.js`, and click the line number next to the `Math.round` line to highlight the code in yellow so a reviewer can decide whether a refund should round a negative half cent to minus one cent.
+14. Return to the pull request description and read the refund item under **Needs human review (edge cases to check)**. Then open **Files changed**, find the `Math.round` line in `src/billing/rounding.js`, and click the line number next to the `Math.round` line to highlight the code in yellow. Compare the highlighted code with the refund item:
+
+    - In the video, Claude Code wrote `Math.sign(cents) * Math.round(Math.abs(cents))`, which rounds a negative half cent (-0.005) to minus one cent (-0.01).
+    - If your line calls `Math.round(cents)` without `Math.sign` and `Math.abs`, a negative half cent rounds to zero instead.
+
+    A reviewer can now decide whether refunds should round the way your code does.
 
 Live Claude Code runs pick their own branch name, pull request title, run duration, test counts, wording, and exact rounding code, so your run's details can differ from the video.
 
