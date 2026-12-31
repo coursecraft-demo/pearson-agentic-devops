@@ -39,9 +39,10 @@ You'll restrict which GitHub accounts can start a coding agent's GitHub Actions 
 
    ```bash
    gh workflow disable trigger-marker.yml
+   gh api 'repos/{owner}/{repo}/actions/workflows' --jq '.workflows[] | {path, state}'
    ```
 
-   In **Issues**, open a new issue titled **Format delivery dates in local time** with the following body:
+   Wait until `state` shows `disabled_manually` for `.github/workflows/trigger-marker.yml` (rerun the `gh api` line after a few seconds if `state` still shows `active`). In **Issues**, open a new issue titled **Format delivery dates in local time** with the following body:
 
    > Update formatDeliveryDate in src/routes/shipments.ts to accept an optional timeZone string (defaulting to UTC) and return a readable date string in that time zone.
 
@@ -49,7 +50,10 @@ You'll restrict which GitHub accounts can start a coding agent's GitHub Actions 
 
    ```bash
    gh workflow enable trigger-marker.yml
+   gh api 'repos/{owner}/{repo}/actions/workflows' --jq '.workflows[] | {path, state}'
    ```
+
+   Confirm `state` shows `active` for `.github/workflows/trigger-marker.yml` (rerun the `gh api` line after a few seconds if `state` still shows `disabled_manually`).
 
 5. In [GitHub Apps settings](https://github.com/settings/apps), click **New GitHub App**. Give the app a unique name and enter your `parcel-api-triggers` repository URL as the homepage URL. Clear **Active** under **Webhook**. Under **Repository permissions**, set **Issues** to **Read and write** and leave **Metadata** at **Read-only**; leave all other permissions at **No access**. Select **Only on this account** and create the app. Install the app on **Only select repositories** and choose `parcel-api-triggers`. Generate a private key, save the `.pem` file outside `parcel-api-triggers`, and copy the app's **Client ID**.
 
