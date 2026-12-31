@@ -2,7 +2,7 @@
 
 ## What this demo shows
 
-You'll check a pull request that Claude, Anthropic's coding agent, wrote from a GitHub issue. You compare its changed files and its code with what the issue asked for, then run the tests yourself before you trust it.
+You'll check a pull request from a run by Claude, Anthropic's coding agent, on a GitHub issue. You compare the pull request's changed files and code with what the issue asked for, then run the tests yourself before you trust the change.
 
 ## What you need
 
@@ -12,11 +12,11 @@ You'll check a pull request that Claude, Anthropic's coding agent, wrote from a 
 - pytest 9.2 or later in the 9.x series (installed below)
 - A web browser, such as Google Chrome 157 or later
 - A GitHub account. Claude's run uses GitHub Actions minutes, which GitHub counts against your plan in a private repository.
-- A Claude Console account with billing set up, and an API key from <https://platform.claude.com/settings/keys>. Anthropic charges you for the tokens Claude uses while it works on the issue.
+- A Claude Console account with billing set up, and an API key from <https://platform.claude.com/settings/keys>. Anthropic charges you for the tokens Claude uses while Claude works on the issue.
 
 ## Set up
 
-These steps give you your own copy of `checkdesk`, a small ticket-triage service with a login bug, and have Claude fix it.
+These steps give you your own copy of `checkdesk`, a small ticket-triage service with a login bug, and have Claude fix the bug.
 
 1. Copy the whole `files/checkdesk` folder, including its hidden `.github` folder, to a place you can edit. Open a terminal in your copy.
 
@@ -65,13 +65,13 @@ These steps give you your own copy of `checkdesk`, a small ticket-triage service
 
 6. Open <https://github.com/apps/claude> and select **Install**. Choose **Only select repositories** and select your practice repository. If the app is already installed, select **Configure** and check that Claude has access to your practice repository.
 
-7. Save your API key as a repository secret. Paste `<your API key>` when the command asks for it:
+7. Save your API key as a repository secret. Paste `<your API key>` when prompted:
 
    ```shell
    gh secret set ANTHROPIC_API_KEY
    ```
 
-8. Open your repository's **Actions** tab on GitHub. If it shows **Enable Actions on this repository**, select it.
+8. Open your repository's **Actions** tab on GitHub. If the **Actions** tab shows **Enable Actions on this repository**, select that button.
 
 9. On the **Issues** tab, create an issue with this title:
 
@@ -112,9 +112,9 @@ These steps give you your own copy of `checkdesk`, a small ticket-triage service
 
 Your pull request may have different code or a different test count. Use the issue and pull request numbers GitHub assigned in your practice repository.
 
-1. Open the issue and read its three sections: the goal, the boundaries and the acceptance checks. They're what you'll hold the pull request to.
+1. Open the issue and read the issue's three sections: the goal, the boundaries, and the acceptance checks. You'll hold the pull request to those three sections.
 
-2. Select the linked pull request at the top of the issue. You should see it marked **Open**, with "Fixes" and your issue's number in the description. Note how many passing tests Claude reports, so you can compare that number with your local run.
+2. Select the linked pull request at the top of the issue. You should see the pull request marked **Open**, with "Fixes" and your issue's number in the description. Look for the fix and the tests in the description. In the demo, pull request #13 describes the blank-email fix and two new tests, one for an empty email and one for an email made up only of spaces, and shows no test results.
 
 3. Select **Files changed**, then open the file list with the icon at the left of the toolbar. You should see only the two files the boundaries allow:
 
@@ -123,9 +123,9 @@ Your pull request may have different code or a different test count. Use the iss
    tests/test_login.py
    ```
 
-4. Close the list and read the change to `src/auth/login.py`. Look for a check that runs before `normalize_email` and returns "Email is required" for an email that's blank or only spaces.
+4. Close the list and read the change to `src/auth/login.py`. Look for a check that runs before `normalize_email` and returns `{"ok": False, "error": "Email is required"}` for an email that's blank or only spaces.
 
-5. Read the change to `tests/test_login.py`. You should see at least one new test that tries a blank email and expects "Email is required".
+5. Read the change to `tests/test_login.py`. You should see at least one new test that sends a blank email with a nonempty password and expects `"Email is required"`. In the demo, Claude added two tests: one for `""` and one for `"   "`.
 
 6. In the terminal, from your copy of `checkdesk`, check out Claude's branch. The demo uses `gh pr checkout 13`. Replace the placeholder with the number from your pull request's title or URL.
 
@@ -133,27 +133,27 @@ Your pull request may have different code or a different test count. Use the iss
    gh pr checkout <your pull request number>
    ```
 
-   You should see Git switch to a branch whose name starts with `claude/issue-`.
+   You should see Git switch to a branch whose name starts with `claude/issue-` and track the remote branch.
 
-7. Run the test command from the issue:
+   With `checkdesk-venv` active, run the test command from the issue:
 
    ```shell
    pytest tests/test_login.py
    ```
 
-   The demo shows `4 passed`, covering the two original tests and the two Claude added. In your run, check that all the tests pass. If a reviewer needs a result that names the blank-email test, rerun pytest on the same branch:
+   The demo shows `4 passed` in the local terminal only, covering the two original tests and the two tests Claude added. In your run, check that all the tests pass. If a reviewer needs a result that names the blank-email test, rerun pytest on the same branch:
 
    ```shell
    pytest -v tests/test_login.py
    ```
 
-   Copy the line that names the blank-email test and shows `PASSED` into a pull request comment.
+   Copy the line that names the blank-email test and shows `PASSED` into a comment on the pull request.
 
-If the file list, the code and the tests all match the issue, you have evidence for trusting the pull request. If one doesn't, the change isn't done, even though Claude's run finished.
+If the file list, the code, and the tests all match the issue, you have evidence for trusting the pull request. If one of those checks doesn't match, the change isn't done, even though Claude's run finished.
 
 ## Clean up
 
-1. Delete the practice repository you created. GitHub removes the issue, pull request, and repository secret with it.
+1. Delete the practice repository you created. GitHub removes the issue, pull request, and repository secret with the repository.
 
    ```shell
    gh auth refresh --hostname github.com --scopes delete_repo
