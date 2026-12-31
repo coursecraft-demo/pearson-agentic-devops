@@ -2,9 +2,9 @@
 
 ## What this demo shows
 
-You'll use a sandbox to limit which sites Claude Code's shell commands can reach in GitHub Actions. After one workflow
-edit, you'll rerun the checks and see HTTP 403 from the sandbox proxy for the unlisted staging feed and HTTP 200 from
-the approved package site.
+You'll limit which sites Claude Code's shell commands can reach in GitHub Actions with an isolated environment called a
+sandbox. After one workflow edit, you'll rerun two package-site checks and see the sandbox's local proxy return HTTP 403
+for an unlisted staging feed and HTTP 200 for an approved package site.
 
 ## What you need
 
@@ -24,11 +24,11 @@ network allowlist. You'll start the demo steps from that run's log.
 ### 1. Copy the project
 
 Copy the whole `files/ledger-api-network-scope` folder to a place you can edit, outside the folder you downloaded. Copy the
-folder itself, not the files you see inside it, because your computer may hide its `.github` folder. That's where the
-workflow is, in `.github/workflows/claude.yml`.
+folder itself, not the files you see inside it, because your computer may hide its `.github` folder. The workflow file is
+at `.github/workflows/claude.yml`.
 
-The workflow runs Claude Code when someone mentions `@claude` in an issue comment. The starting workflow has no sandbox
-network allowlist. The `Resolve internal hosts` step points `staging-feed.ledger.internal`, a made-up package feed, at an
+The workflow runs Claude Code, Anthropic's coding agent, when someone mentions `@claude` in an issue comment. The starting
+workflow has no sandbox network allowlist. The `Resolve internal hosts` step points `staging-feed.ledger.internal`, a made-up package feed, at an
 address that never answers. The feed acts like an internal server the GitHub Actions runner can't reach.
 
 You don't need Python, because nothing in this demo runs the service.
@@ -36,7 +36,7 @@ You don't need Python, because nothing in this demo runs the service.
 ### 2. Put it on GitHub
 
 Open a terminal in your copy of the `ledger-api-network-scope` folder and sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and say yes
-when it asks to authenticate Git. The `workflow` scope lets you push the workflow file:
+when the GitHub CLI asks to authenticate Git. The `workflow` scope lets you push the workflow file:
 
 ```shell
 gh auth login --scopes workflow
@@ -62,16 +62,16 @@ log, and anyone signed in to GitHub can read the logs of a public repository.
 ### 3. Connect Claude
 
 1. Go to <https://github.com/apps/claude> and install the Claude GitHub App on your account. Choose **Only select
-   repositories** and pick `ledger-api-network-scope`. If you already have the app, choose **Configure** and make sure it
-   covers this repository.
-2. Store your API key as a repository secret. Run this in the same folder, and paste the key when it asks:
+   repositories** and pick `ledger-api-network-scope`. If you already have the app, choose **Configure** and make sure the app
+   covers `ledger-api-network-scope`.
+2. Store your API key as a repository secret. Run this in the same folder, and paste the key when the GitHub CLI asks:
 
    ```shell
    gh secret set ANTHROPIC_API_KEY
    ```
 
-3. Open the repository on GitHub and click the **Actions** tab. If it asks you to enable Actions, do that. You should see
-   the `Claude` workflow with no runs yet.
+3. Open the repository on GitHub and click the **Actions** tab. If GitHub asks you to enable Actions, turn Actions on. You
+   should see the `Claude` workflow with no runs yet.
 
 ### 4. Open the issue
 
@@ -114,7 +114,7 @@ next comment.
    ```
 
    You should see `curl: (28) Failed to connect to staging-feed.ledger.internal port 80`, with a wait of more than 130,000
-   milliseconds. The run still has a green check, even though that request stalled it for over two minutes.
+   milliseconds. The run still has a green check, even though the shell command waited over two minutes before the connection timed out.
 
 2. Open the workflow file in GitHub's editor:
 
@@ -174,15 +174,20 @@ next comment.
                }
    ```
 
-   Choose **Soft wrap** from the **No wrap** menu so you can read the approved sites and the web tool setting.
+   Choose **Soft wrap** from the **No wrap** menu so you can read the approved domains, the strict allowlist setting, and
+   the web tool setting.
 
-   - `enabled` turns on Claude Code's sandbox for shell commands. The sandbox sends their network requests through a
-     local proxy.
-   - `failIfUnavailable` stops Claude Code from starting if the sandbox can't start.
-   - `allowUnsandboxedCommands` set to `false` keeps shell commands inside the sandbox.
-   - `allowedDomains` lists the approved package sites. With `strictAllowlist` on, the proxy refuses shell requests to
-     sites outside that list.
-   - `--disallowedTools` turns off Claude Code's separate `WebFetch` and `WebSearch` tools.
+   - `enabled` turns on Claude Code's sandbox, an isolated environment for shell commands. In this workflow, web requests
+     from shell commands go through a local proxy that checks each site against an approved list.
+   - `failIfUnavailable` stops the run if the sandbox can't start.
+   - `allowUnsandboxedCommands` set to `false` stops Claude Code from retrying a blocked shell command outside the sandbox.
+   - `allowedDomains` lists the approved Python package sites (`pypi.org` and `files.pythonhosted.org`). With
+     `strictAllowlist` set to `true`, the proxy refuses shell requests for unlisted domains right away.
+   - `--disallowedTools` turns off Claude Code's built-in tools for fetching pages (`WebFetch`) and searching the web
+     (`WebSearch`), which run outside the shell sandbox.
+
+   The domain allowlist applies to shell commands only. Connections from `anthropics/claude-code-action` to GitHub and the
+   Claude API aren't checked against the allowlist, and `--disallowedTools` turns off `WebFetch` and `WebSearch` separately.
 
 4. Click **Commit changes...**, replace the suggested commit message with this one, leave **Commit directly to the main
    branch** selected, and click **Commit changes**:
@@ -191,10 +196,11 @@ next comment.
    Restrict agent network access to Python package sites
    ```
 
-   GitHub saves the change and shows you the updated file. It has to go on `main`, because for a workflow that a comment starts,
-   GitHub uses the version on the default branch.
+   GitHub saves the change and shows you the updated file. The commit has to go on `main`, because GitHub runs the
+   default branch's version of a workflow started by an issue comment.
 
-5. Go back to your issue and add this comment:
+5. Go back to your issue and review the two `curl` commands in the description: the first repeats the staging feed request
+   from the earlier baseline run, and the second checks `pypi.org`, an approved package site. Add this comment:
 
    ```text
    @claude please run the first command from the issue again with the updated workflow, then run the second. Report each HTTP status and elapsed time; do not modify any files.
@@ -202,9 +208,10 @@ next comment.
 
    Your comment shows up on the issue, and a new run starts.
 
-6. On the **Actions** tab, open the new run you started, not the skipped one, and click the `claude` job. The log fills in
-   as Claude works. After about a minute, the job says it succeeded and gets a green check. If it still looks like it's
-   running after a few minutes, reload the page.
+6. On the **Actions** tab, wait until the new run you started reads `In progress` (ignore any skipped run started by
+   `claude[bot]`). Open the new run and click the running `claude` job. The log fills in as Claude works, and after about
+   a minute the job finishes as `succeeded` with a green check. If the job page still shows running after a few minutes,
+   reload the page.
 
 7. Type this in **Search logs**:
 
@@ -212,8 +219,10 @@ next comment.
    403
    ```
 
-   The sandbox proxy should return HTTP 403 right away. Look for
-   `deny network-outbound staging-feed.ledger.internal:80 (host is not on the allow list)` beside the result.
+   The sandbox proxy should return HTTP 403 right away for the unlisted staging feed, even though the job succeeded. Look
+   for `deny network-outbound staging-feed.ledger.internal:80 (host is not on the allow list)` beside the result. `curl`
+   reports exit `0` because the command omits `--fail`, so HTTP 403 means the proxy refused the request, not that the
+   staging server answered or that the workflow failed.
 
 8. Now search for the approved site's result. Type `\n` as a backslash and an `n`:
 
@@ -221,8 +230,9 @@ next comment.
    200\nexit
    ```
 
-   You should see HTTP 200 from `pypi.org`, an approved package site. Claude decides how to print its results, so your
-   log may use a different format. If nothing matches, search for `pypi.org` and look for the `200` below the command.
+   You should see HTTP 200 from `pypi.org`, an approved package site, in the same run. Claude decides how to print its
+   results, so your log may use a different format. If nothing matches, search for `pypi.org` and look for the `200` below
+   the command.
 
 ## Clean up
 
@@ -237,10 +247,10 @@ next comment.
    gh repo delete <your GitHub username>/ledger-api-network-scope
    ```
 
-   Type the repository's name when it asks you to confirm.
+   Type the repository's name when the GitHub CLI asks you to confirm.
 
-2. If you made the API key only for this demo, delete it in the Claude Console. Deleting the repository doesn't cancel the
-   key.
+2. If you made the API key only for this demo, delete the key in the Claude Console. Deleting the repository doesn't cancel
+   the key.
 3. If you installed the Claude GitHub App only for this demo, open <https://github.com/settings/installations>, click
-   **Configure** next to Claude, and uninstall it.
+   **Configure** next to Claude, and uninstall the app.
 4. Delete your copy of the `ledger-api-network-scope` folder.
