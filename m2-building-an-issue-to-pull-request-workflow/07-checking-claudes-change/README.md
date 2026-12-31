@@ -2,7 +2,7 @@
 
 ## What this demo shows
 
-You'll check a pull request from a run by Claude, Anthropic's coding agent, on a GitHub issue. You compare the pull request's changed files and code with what the issue asked for, then run the tests yourself before you trust the change.
+You'll check a pull request from a run by Claude, Anthropic's coding agent, on a GitHub issue. You compare the pull request's changed files and code with what you asked for in the issue, then run the tests yourself before you trust the change.
 
 ## What you need
 
@@ -116,7 +116,7 @@ Your pull request may have different code or a different test count. Use the iss
 
 2. Select the linked pull request at the top of the issue. You should see the pull request marked **Open**, with "Fixes" and your issue's number in the description. Look for the fix and the tests in the description. In the demo, pull request #13 describes the blank-email fix and two new tests, one for an empty email and one for an email made up only of spaces, and shows no test results.
 
-3. Select **Files changed**, then open the file list with the icon at the left of the toolbar. You should see only the two files the boundaries allow:
+3. Select **Files changed**, then open the file list with the icon at the left of the toolbar. You should see only the two files allowed under **Boundaries**:
 
    ```text
    src/auth/login.py
@@ -167,4 +167,4 @@ If the file list, the code, and the tests all match the issue, you have evidence
 
 2. If you installed the Claude GitHub App just for the demo, open <https://github.com/settings/installations>, select **Configure** next to Claude, and uninstall the app.
 
-3. If you made an API key for this demo, delete it at <https://platform.claude.com/settings/keys>.
+3. If you made an API key for this demo, delete that key at <https://platform.claude.com/settings/keys>.
