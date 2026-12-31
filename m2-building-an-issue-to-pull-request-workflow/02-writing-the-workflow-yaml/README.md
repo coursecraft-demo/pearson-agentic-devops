@@ -2,7 +2,7 @@
 
 ## What this demo shows
 
-You'll write a GitHub Actions workflow that runs Claude Code when someone mentions `@claude`, and save it as a reference copy for checking a draft someone else wrote.
+You'll write a GitHub Actions workflow file that starts Claude Code when someone mentions `@claude`, and save the file locally, uncommitted, so you can check the workflow before committing the file to `main`.
 
 ## What you need
 
@@ -10,18 +10,18 @@ You'll write a GitHub Actions workflow that runs Claude Code when someone mentio
 - Visual Studio Code 1.151 or later
 - A terminal for the Git setup commands
 
-You'll write and save the file on your own computer. You don't need a GitHub account, an Anthropic API key, or a paid service for these steps.
+You'll write and save the file on your own computer. You don't need a GitHub account, an Anthropic API key, or a paid service to complete these steps.
 
 ## Set up
 
 1. Copy the `files/checkdesk` folder to a place you can edit.
-2. Open a terminal in your copy and start a Git repository on `main`.
+2. Open a terminal in your copy and start a Git repository on `main`:
 
    ```bash
    git init -b main
    ```
 
-   If you haven't set your Git commit name and email, set them for this repository.
+   If you haven't set a Git commit name and email, set them for this repository:
 
    ```bash
    git config user.name "<your name>"
@@ -31,7 +31,7 @@ You'll write and save the file on your own computer. You don't need a GitHub acc
    git config user.email "<your email>"
    ```
 
-   Add the starter files and make your first commit.
+   Stage the starter files and make your first commit:
 
    ```bash
    git add .
@@ -41,7 +41,7 @@ You'll write and save the file on your own computer. You don't need a GitHub acc
    git commit -m "Start checkdesk"
    ```
 
-3. Check that it has no uncommitted changes:
+3. Check that your repository has no uncommitted changes:
 
    ```bash
    git status
@@ -49,11 +49,11 @@ You'll write and save the file on your own computer. You don't need a GitHub acc
 
    You should see `nothing to commit, working tree clean`.
 
-4. In Visual Studio Code, choose **File > Open Folder** and open your copy of `checkdesk`. If you're asked whether you trust the authors of the files, choose **Yes**. The Explorer should list `src`, `tests`, `pyproject.toml`, and `README.md`.
+4. In Visual Studio Code, choose **File > Open Folder** and open your copy of `checkdesk`. If Visual Studio Code asks whether you trust the authors of the files, choose to trust the folder. The Explorer should list `src`, `tests`, `pyproject.toml`, and `README.md`, with no `.github` folder.
 
 ## Steps
 
-YAML depends on its spaces, so copy each block with its indentation. Before you paste each block, look at the status bar at the bottom of Visual Studio Code. It should show `Col 1`. If it shows a higher column, press Shift-Tab until it reads `Col 1`.
+YAML depends on its spaces, so copy each block with its exact indentation. Before you paste a block, check the bottom status bar in Visual Studio Code: the cursor position should show `Col 1`. If the cursor sits further right, press Shift-Tab until the status bar reads `Col 1`.
 
 ### 1. Create the workflow file
 
@@ -66,7 +66,7 @@ GitHub reads workflow files from the `.github/workflows` folder.
    .github/workflows/claude.yml
    ```
 
-Visual Studio Code makes both folders and opens the empty `claude.yml` file. If it offers to install an extension for GitHub Actions, you can close the message.
+Visual Studio Code creates both folders and opens the empty `claude.yml` file. If Visual Studio Code offers to install a GitHub Actions extension, you can close the message.
 
 ### 2. Name the workflow
 
@@ -74,7 +74,7 @@ Visual Studio Code makes both folders and opens the empty `claude.yml` file. If 
 name: Claude Code
 ```
 
-Press Return twice to leave a blank line. If you later put the workflow on GitHub, the Actions tab will show this name. The `claude.yml` tab now has a dot, which means you have unsaved changes.
+Press Return twice to leave a blank line. GitHub lists workflow runs under this display name. The `claude.yml` tab now shows a dot marking unsaved changes.
 
 ### 3. List the events that start the workflow
 
@@ -90,9 +90,9 @@ on:
     types: [submitted]
 ```
 
-Press Return twice. You should see four events under `on:`, each with its own `types` line.
+Press Return twice. You should see four events under `on:`, each with its own indented `types` line.
 
-### 4. Run the job only for @claude
+### 4. Run the job only for `@claude`
 
 ```yaml
 jobs:
@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
 ```
 
-Press Return once. The `if:` check looks for `@claude` in comments, reviews, and issue titles and bodies. The `runs-on` line picks an Ubuntu machine that GitHub hosts. If a line runs past the edge of the editor, choose **View > Word Wrap** to see all of it.
+Press Return once. The `if:` condition checks for `@claude` in comments, reviews, and issue titles and bodies before starting the Ubuntu runner listed on `runs-on`. If a line runs past the edge of the editor, choose **View > Word Wrap** to see the full line.
 
 ### 5. Set the job's permissions
 
@@ -118,9 +118,9 @@ Press Return once. The `if:` check looks for `@claude` in comments, reviews, and
       actions: read
 ```
 
-Press Return once. You should see five permissions under `permissions:`. Any permission you leave out is turned off for the token GitHub gives the job.
+Press Return once. You should see five scopes under `permissions:`. Listing explicit permissions turns off every unlisted scope for GitHub's built-in job token.
 
-### 6. Copy the repository onto the machine
+### 6. Copy the repository onto the runner
 
 ```yaml
     steps:
@@ -130,11 +130,11 @@ Press Return once. You should see five permissions under `permissions:`. Any per
           fetch-depth: 1
 ```
 
-Press Return twice.
+Press Return twice. You should see the checkout step below `permissions:`, with `fetch-depth: 1` fetching only the latest commit.
 
 ### 7. Run Claude Code
 
-Paste the last line exactly as it is. GitHub fills in the key from the repository's secrets when the job runs, so your key never goes in the file.
+Paste the last line exactly as written. When the workflow runs on GitHub, GitHub reads the API key from the `ANTHROPIC_API_KEY` repository secret, keeping the key out of the file.
 
 ```yaml
       - name: Run Claude Code
@@ -144,10 +144,10 @@ Paste the last line exactly as it is. GitHub fills in the key from the repositor
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-Don't press Return after this block. The last line number should be 37.
+Don't press Return after this block. Before saving, the last line number should be 37, and the `claude.yml` tab should still show the unsaved dot.
 
 ### 8. Save the workflow file
 
-Press Command-S on macOS, or Ctrl+S on Windows or Linux. The dot on the `claude.yml` tab goes away.
+Press Command-S on macOS, or Ctrl+S on Windows or Linux. The unsaved dot disappears from the `claude.yml` tab. (If `files.insertFinalNewline` is turned on in Visual Studio Code, line 38 appears as an empty final line.)
 
-Leave `claude.yml` uncommitted, as the demo does. The next time someone hands you a workflow draft, compare the draft with your reference copy.
+Leave `claude.yml` uncommitted on `main`, as the demo does. Your workflow file is now ready to check for typos before committing the file to `main`.
