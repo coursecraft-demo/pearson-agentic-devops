@@ -9,11 +9,12 @@ checks. You'll limit what each repair can change, and stop the repairs after two
 
 - Git 2.31 or later, with your name and email set
 - GitHub CLI (`gh`) 2.102 or later
-- Visual Studio Code (or another text editor) and Google Chrome (or another web browser)
-- A GitHub account. A free GitHub account works. The repository you'll make is public, so its workflow runs are free, and
-  anyone can read its logs.
+- A text editor and a web browser you can sign in to GitHub with. The demo uses Visual Studio Code and Google Chrome.
+- A GitHub account. A free account works. You'll use standard GitHub-hosted runners in a public repository, so the runs
+  are free and anyone can read their logs. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 - A Claude Console account with API credit, and an API key from <https://platform.claude.com>. Anthropic charges for the
-  tokens Claude Code uses. Claude Code runs twice here, and the two runs together should cost less than a dollar.
+  tokens Claude Code uses. Plan for two Claude Code runs if both repairs work on the first try. A retry uses more API credit.
+  [Claude API pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
 You don't need Python. The tests run on GitHub, not on your computer.
 
@@ -38,17 +39,28 @@ are the branches behind the demo's two pull requests.
 
    ```shell
    git init --initial-branch main
+   ```
+
+   ```shell
    git add --all
+   ```
+
+   ```shell
    git commit -m "Add the claude-repair workflow"
+   ```
+
+   ```shell
    gh repo create parcel-api-repair-loop --public --source . --push
    ```
 
 4. Turn off the `CI Feedback` workflow, so only the repair workflow answers a failed check. If GitHub can't find
-   `ci-feedback.yml` yet, wait a few seconds and try again:
+   `ci-feedback.yml` yet, wait a few seconds and try again.
 
    ```shell
    gh workflow disable ci-feedback.yml
    ```
+
+   In **Actions**, check that **CI Feedback** is disabled and **CI** and **Claude Repair** are still active.
 
 ### 2. Add the settings the workflow uses
 
@@ -76,7 +88,13 @@ are the branches behind the demo's two pull requests.
 
    ```shell
    gh label create repair-attempt-1 --color fbca04
+   ```
+
+   ```shell
    gh label create repair-attempt-2 --color d93f0b
+   ```
+
+   ```shell
    gh label create repair-limit-reached --color b60205
    ```
 
@@ -89,11 +107,18 @@ are the branches behind the demo's two pull requests.
    ```
 
 2. From `files/parcel-api-add-carrier-pickups`, copy `src/parcel/pickups.py` and `tests/integration/test_pickups.py` to the
-   same paths in your copy. You'll need to make the `tests/integration` folder. Then commit and push:
+   same paths in your copy. The supplied pickup code includes the two edits prepared for the stop test. Create the
+   `tests/integration` folder, then commit and push:
 
    ```shell
    git add --all
+   ```
+
+   ```shell
    git commit -m "Add carrier pickups"
+   ```
+
+   ```shell
    git push --set-upstream origin add-carrier-pickups
    ```
 
@@ -110,7 +135,13 @@ are the branches behind the demo's two pull requests.
 
    ```shell
    git add --all
+   ```
+
+   ```shell
    git commit -m "Add shipment tracking route"
+   ```
+
+   ```shell
    git push --set-upstream origin add-tracking-route
    ```
 
@@ -121,6 +152,9 @@ are the branches behind the demo's two pull requests.
 
    ```shell
    git switch main
+   ```
+
+   ```shell
    gh pr create --head add-tracking-route --base main --title "Add shipment tracking route" --body "Adds GET /shipments/{tracking_number}, which returns a shipment's tracking status."
    ```
 
@@ -137,10 +171,10 @@ are the branches behind the demo's two pull requests.
    Claude Code's fix, and a `Claude Repair` run that was skipped.
 
 If the `Claude Repair` run passed and no second `CI` run follows, Claude Code didn't push the fix. Start the failed `CI`
-run again with its ID, which costs one more Claude Code run:
+run again with its ID, which costs one more Claude Code run.
 
 ```shell
-gh run rerun <CI run ID> --failed
+gh run rerun "<CI run ID>" --failed
 ```
 
 ## Steps
@@ -164,8 +198,9 @@ gh run rerun <CI run ID> --failed
 Go back to `claude-repair.yml` in Visual Studio Code. Keep the spaces at the start of each line you paste, so the YAML
 indentation matches.
 
-3. GitHub treats pull requests as issues, so changing labels on a pull request needs write access to issues. Paste this
-   permission right below `id-token: write`:
+3. GitHub treats pull request labels as issue labels. Add the GitHub Actions permission `issues: write` immediately
+   below `id-token: write` to make access explicit.
+   [GitHub label permissions](https://docs.github.com/en/rest/issues/labels#add-labels-to-an-issue)
 
    ```yaml
          issues: write
@@ -248,6 +283,9 @@ indentation matches.
 
    ```shell
    git commit -am "Limit the Claude repair loop"
+   ```
+
+   ```shell
    git push
    ```
 
@@ -285,9 +323,9 @@ indentation matches.
 
 ### Watch the limit stop a repair
 
-14. Open the second pull request, with both attempts already used. The new test calls `https://sandbox.carrier.internal`,
-    a server GitHub Actions can't reach, so no code fix can make the test pass. In the demo, Claude Code's two attempts are
-    already on this pull request. Here you add both labels yourself, so you don't pay for two more Claude Code runs:
+14. Apply both attempt labels when you open the second pull request. They simulate two attempts already used, so you can
+    test the stop without paying for two more Claude Code runs. The test calls `https://sandbox.carrier.internal`,
+    which the GitHub Actions runner can't reach.
 
     ```shell
     gh pr create --head add-carrier-pickups --base main --title "Add carrier pickups" --body "Lets parcel-api book carrier pickups through the carrier's sandbox API." --label repair-attempt-1 --label repair-attempt-2
@@ -319,7 +357,10 @@ indentation matches.
 
    ```shell
    gh auth refresh --scopes delete_repo
-   gh repo delete <your GitHub username>/parcel-api-repair-loop
+   ```
+
+   ```shell
+   gh repo delete "<your GitHub username>/parcel-api-repair-loop"
    ```
 
    Type the repository name when GitHub CLI asks you to confirm.
