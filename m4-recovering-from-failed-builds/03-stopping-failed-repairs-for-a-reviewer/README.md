@@ -2,35 +2,35 @@
 
 ## What this demo shows
 
-You'll change a GitHub Actions workflow to stop asking Claude Code, Anthropic's coding agent, to repair a pull request
-that no code edit can fix. The workflow then hands the pull request to a reviewer, with the reason and links to every repair
-run.
+You'll change a GitHub Actions workflow so that Claude Code, Anthropic's coding agent, stops repairing a pull request that no
+code edit can fix. The workflow then hands the pull request to a reviewer, with Claude Code's reason and links to the repair
+runs.
 
 ## What you need
 
 - A macOS or Linux terminal. On Windows, use Windows Subsystem for Linux (WSL).
 - Git 2.31 or later, with your name and email set
 - GitHub CLI (`gh`) 2.40 or later
-- A web browser and a text editor
+- Visual Studio Code or another text editor, and a web browser
 - A GitHub account. A free account works. The repository you'll make is public, so its workflow runs are free, but anyone can
   read its logs.
 - A Claude Console account with API credit, and an API key from <https://platform.claude.com>. Anthropic charges for the
-  tokens Claude Code uses. Claude Code runs about three times here, twice while you set up and once in the steps.
+  tokens Claude Code uses. Expect Claude Code to run about four times: twice while you set up and twice in the steps.
 
 You don't need Python. The tests run on GitHub, not on your computer.
 
 ## Set up
 
-This demo starts on GitHub, with a pull request that Claude Code already failed to repair. You'll make your own repository
-and let Claude Code fail there first.
+The demo starts with a pull request that Claude Code already failed to repair, so you'll make your own repository and let
+Claude Code fail there first. The `files` folder holds:
 
-The `files` folder holds two versions of the project. `files/parcel-api` is the `main` branch, and
-`files/parcel-api-sign-delivery-webhooks` is the pull request's branch.
+- `files/parcel-api`: the project's `main` branch
+- `files/parcel-api-sign-delivery-webhooks`: the pull request's branch
 
 ### 1. Put the project on GitHub
 
-1. Copy the `files/parcel-api` folder to a place you can edit. Make sure the hidden `.github` folder comes with it. Open a
-   terminal in your copy, and run every command on this page there.
+1. Copy the whole `files` folder to a place you can edit, including the hidden `.github` folders inside. Open a terminal in
+   the `parcel-api` folder of your copy. Run every command on this page in that one terminal window.
 
 2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and say yes when GitHub CLI asks to authenticate Git. The `workflow`
    scope lets you push workflow files:
@@ -39,7 +39,7 @@ The `files` folder holds two versions of the project. `files/parcel-api` is the 
    gh auth login --scopes workflow
    ```
 
-3. Commit the files, then create the repository and push to it:
+3. Commit the files, then create the repository and push the commit:
 
    ```shell
    git init -b main
@@ -51,10 +51,10 @@ The `files` folder holds two versions of the project. `files/parcel-api` is the 
 ### 2. Add the settings the workflow uses
 
 1. Open <https://github.com/apps/claude> and install the Claude GitHub App on your account. Choose **Only select
-   repositories** and pick `parcel-api-stuck-repairs`. If you already have the app, click **Configure** and make sure the app
-   covers `parcel-api-stuck-repairs`.
+   repositories** and pick `parcel-api-stuck-repairs`. If you already have the app, click **Configure** and add
+   `parcel-api-stuck-repairs`.
 
-2. Save your Claude API key as a repository secret. Paste the key when the command asks for it:
+2. Save your Claude API key as a repository secret. Paste the key when the command asks:
 
    ```shell
    gh secret set ANTHROPIC_API_KEY
@@ -64,14 +64,13 @@ The `files` folder holds two versions of the project. `files/parcel-api` is the 
    **Repository access**, choose **Only select repositories** and pick `parcel-api-stuck-repairs`. Under the repository
    permissions, set **Contents** to **Read and write**.
 
-4. Save that token as the second secret, and paste the token when asked. The workflow pushes Claude Code's fixes with
-   `REPAIR_TOKEN`:
+4. Save the token as the second secret. The workflow pushes Claude Code's fixes with `REPAIR_TOKEN`:
 
    ```shell
    gh secret set REPAIR_TOKEN
    ```
 
-   Don't add a `WEBHOOK_SIGNING_SECRET` secret. The demo needs `WEBHOOK_SIGNING_SECRET` to be missing.
+   Don't add a `WEBHOOK_SIGNING_SECRET` secret. The demo needs that secret to be missing.
 
 5. Make yourself the reviewer who takes over:
 
@@ -88,45 +87,56 @@ The `files` folder holds two versions of the project. `files/parcel-api` is the 
    gh label create needs-human --color 5319e7
    ```
 
-7. Let GitHub Actions open pull requests. Type `{owner}` and `{repo}` exactly as shown, because the GitHub CLI fills those
-   placeholders in:
+7. Let GitHub Actions open pull requests. Type `{owner}` and `{repo}` exactly as shown, because GitHub CLI fills in both
+   values:
 
    ```shell
    gh api --method PUT "repos/{owner}/{repo}/actions/permissions/workflow" -f default_workflow_permissions=write -F can_approve_pull_request_reviews=true
    ```
 
+8. Create and close 14 placeholder issues. GitHub numbers issues and pull requests together, so your pull request will be
+   #15, the number the demo's commands use:
+
+   ```shell
+   for n in $(seq 1 14); do
+     gh issue create --title "Seed issue $n" --body "Placeholder"
+     gh issue close "$n"
+     sleep 1
+   done
+   ```
+
 ### 3. Open the pull request
 
-GitHub won't let you be the reviewer on a pull request you opened, so a short, temporary workflow opens the pull request for
-you.
+GitHub won't let you review a pull request you opened, so a temporary workflow opens the pull request for you.
 
-1. Make the branch:
+1. Make the pull request's branch, add the new code and its tests, and push:
 
    ```shell
    git switch --create sign-delivery-webhooks
-   ```
-
-2. From `files/parcel-api-sign-delivery-webhooks`, copy `src/parcel/webhooks.py` and `tests/test_webhooks.py` to the same
-   paths in your copy. Leave `README.md` for later. Commit and push:
-
-   ```shell
+   cp ../parcel-api-sign-delivery-webhooks/src/parcel/webhooks.py src/parcel/
+   cp ../parcel-api-sign-delivery-webhooks/tests/test_webhooks.py tests/
    git add --all
    git commit -m "Sign delivery webhooks"
    git push --set-upstream origin sign-delivery-webhooks
    ```
 
-3. Go back to `main`:
+2. Go back to `main`:
 
    ```shell
    git switch main
    ```
 
-4. Save this workflow as `.github/workflows/open-pr.yml`:
+3. Save this temporary workflow as `.github/workflows/open-pr.yml`:
 
    ```yaml
-   name: Open pull request
+   name: Open PR Helper
 
-   on: workflow_dispatch
+   on:
+     workflow_dispatch:
+       inputs:
+         head: {required: true}
+         title: {required: true}
+         body: {required: true}
 
    permissions:
      contents: read
@@ -139,13 +149,13 @@ you.
          - env:
              GH_TOKEN: ${{ github.token }}
              GH_REPO: ${{ github.repository }}
-           run: >-
-             gh pr create --base main --head sign-delivery-webhooks
-             --title "Sign delivery webhooks"
-             --body "Signs each delivery webhook so receivers can check who sent it."
+             HEAD: ${{ inputs.head }}
+             TITLE: ${{ inputs.title }}
+             BODY: ${{ inputs.body }}
+           run: gh pr create --head "$HEAD" --base main --title "$TITLE" --body "$BODY"
    ```
 
-5. Push the temporary workflow:
+4. Push the temporary workflow:
 
    ```shell
    git add --all
@@ -153,22 +163,21 @@ you.
    git push
    ```
 
-6. Start the workflow. If GitHub says it can't find the workflow, wait a few seconds and try again:
+5. Start the temporary workflow. If GitHub says the workflow can't be found, wait a few seconds and try again:
 
    ```shell
-   gh workflow run open-pr.yml
+   gh workflow run open-pr.yml -f head=sign-delivery-webhooks -f title="Sign delivery webhooks" -f body="Signs each delivery webhook so receivers can check who sent it."
    ```
 
-7. After about 30 seconds, check for the pull request:
+6. After about 30 seconds, check for the pull request:
 
    ```shell
    gh pr list
    ```
 
-   You should see #1, `Sign delivery webhooks`. In the video the pull request is #15, because the video's repository had
-   earlier issues and pull requests.
+   You should see #15, `Sign delivery webhooks`.
 
-8. Remove the temporary workflow:
+7. Remove the temporary workflow:
 
    ```shell
    git rm .github/workflows/open-pr.yml
@@ -178,45 +187,67 @@ you.
 
 ### 4. Let Claude Code run out of attempts
 
-1. Switch to the pull request's branch:
+1. Push a README change to the pull request's branch, which starts the `CI` workflow:
 
    ```shell
    git switch sign-delivery-webhooks
-   ```
-
-2. Replace `README.md` with the one from `files/parcel-api-sign-delivery-webhooks`. Then push `README.md`, which starts the
-   checks:
-
-   ```shell
+   cp ../parcel-api-sign-delivery-webhooks/README.md README.md
    git commit -am "Document webhook signing"
    git push
    ```
 
-3. Wait a few minutes, then list the repair runs:
+2. Wait a few minutes, then list the repair runs:
 
    ```shell
    gh run list --workflow claude-repair.yml
    ```
 
-   Run the command again until two runs named `Claude Repair for #1` are completed. The first adds a missing import. The
-   second finds nothing in the code to fix.
+   Run the command again until two runs named `Claude Repair for #15` are completed. The first run adds a missing import. The
+   second run finds nothing in the code to fix.
 
-4. Find the ID of the newest `CI` run, which failed:
+3. Find the ID of the newest `CI` run, which failed:
 
    ```shell
    gh run list --workflow ci.yml --limit 1
    ```
 
-5. Re-run that failed `CI` run, with its ID in place of `<CI run ID>`:
+4. Paste this function into your terminal. The function adds the `rerun-repair` command you'll use in the steps:
 
    ```shell
-   gh run rerun <CI run ID> --failed
+   rerun-repair() {
+     local ci="$1" previous candidate attempt
+     previous=$(gh run list -w claude-repair.yml -L 1 --json databaseId --jq '.[0].databaseId') || return 1
+     gh run rerun "$ci" --failed || return 1
+     gh run watch "$ci" >/dev/null || return 1
+     for attempt in {1..36}; do
+       candidate=$(gh run list -w claude-repair.yml -L 1 --json databaseId,displayTitle --jq '.[] | select(.displayTitle == "Claude Repair for #15") | .databaseId') || return 1
+       if [[ -n "$candidate" && "$candidate" != "$previous" ]]; then
+         gh run watch "$candidate" >/dev/null || return 1
+         REPAIR="$candidate"
+         echo "CI $ci: $(gh run view "$ci" --json conclusion --jq .conclusion)"
+         echo "Claude Repair $REPAIR: $(gh run view "$REPAIR" --json conclusion --jq .conclusion)"
+         return
+       fi
+       sleep 5
+     done
+     echo "No new Claude Repair run for #15" >&2
+     return 1
+   }
    ```
 
-6. After about a minute, check the pull request's labels:
+5. Use `rerun-repair` on the failed `CI` run:
 
    ```shell
-   gh pr view 1 --json labels --jq '.labels[].name'
+   rerun-repair <CI run ID>
+   ```
+
+   `rerun-repair` retries the failed `CI` job, waits for the `Claude Repair` run that follows, and saves the repair run's ID in
+   `$REPAIR`. Expect a wait of a minute or two each time.
+
+6. Check the pull request's labels:
+
+   ```shell
+   gh pr view 15 --json labels --jq '.labels[].name'
    ```
 
    You should see `repair-attempt-1`, `repair-attempt-2`, and `repair-limit-reached`.
@@ -228,9 +259,8 @@ you.
    git fetch
    ```
 
-Claude Code doesn't answer the same way every time. If `repair-limit-reached` is missing, re-run the newest failed `CI` run
-until `repair-limit-reached` shows up. If `CI` passes, Claude Code worked around the missing secret, so delete the
-repository and start again.
+Claude Code doesn't answer the same way every time. If the first repair run didn't push the import fix, or the `CI` run
+passes, delete the repository and start again.
 
 ## Steps
 
@@ -242,17 +272,16 @@ repository and start again.
    gh run list --limit 4 --json databaseId,displayTitle,conclusion --jq '.[] | "\(.databaseId)  \(.conclusion)  \(.displayTitle)"'
    ```
 
-   Each row shows a run ID, its result, and its title. From the top, you should see the `Claude Repair for #1` run that
-   stopped at the limit, the second `Claude Repair for #1` attempt, the failed `CI` run (`Sign delivery webhooks`, with
-   `failure`), and the first `Claude Repair for #1` attempt at the bottom. Keep these IDs handy.
+   From the top, you should see the repair run that stopped at the limit, the second repair attempt, the failed `CI` run
+   (`failure  Sign delivery webhooks`), and the first repair attempt. Each row starts with the run's ID.
 
-2. Read the first attempt's log:
+2. Read the first attempt's log, using the ID in the bottom row:
 
    ```shell
-   gh run view <first attempt ID> --log | grep -E "used on #1|file changed|to push.$"
+   gh run view <first attempt ID> --log | grep -E "used on #15|file changed|to push.$"
    ```
 
-   You should see `Repair attempts used on #1: 0 of 2` and `1 file changed, 1 insertion(+)`.
+   You should see `Repair attempts used on #15: 0 of 2` and `1 file changed, 1 insertion(+)`.
 
 3. See what Claude Code changed:
 
@@ -260,47 +289,46 @@ repository and start again.
    git show --oneline origin/sign-delivery-webhooks
    ```
 
-   The commit `Repair attempt for #1` shows its short commit ID beside the message and adds one line, `+import hashlib`.
+   The commit `Repair attempt for #15` adds one line, `+import hashlib`. Remember the short commit ID beside the message.
 
-4. Read the second attempt's log:
-
-   ```shell
-   gh run view <second attempt ID> --log | grep -E "used on #1|file changed|to push.$"
-   ```
-
-   You should see `Repair attempts used on #1: 1 of 2` and `Claude Code changed nothing under src/. No fix to push.`
-
-5. Read the failed check's log:
+4. Read the second attempt's log, using the ID in the second row:
 
    ```shell
-   gh run view <CI run ID> --log-failed | grep FAILED
+   gh run view <second attempt ID> --log | grep -E "used on #15|file changed|to push.$"
    ```
 
-   One test failed with `RuntimeError: WEBHOOK_SIGNING_SECRET is not set`.
+   You should see `Repair attempts used on #15: 1 of 2` and `Claude Code changed nothing under src/. No fix to push.`
 
-6. Check the `Run pytest` step in `.github/workflows/ci.yml` to see where the test reads `WEBHOOK_SIGNING_SECRET` from:
+5. Read the failed test's error, using the ID beside `failure`:
+
+   ```shell
+   CI=<CI run ID>; gh run view "$CI" --log-failed | grep FAILED
+   ```
+
+   One test failed with `RuntimeError: WEBHOOK_SIGNING_SECRET is not set`. Later steps reuse `$CI`, so stay in the same
+   terminal window.
+
+6. Check whether the test step passes the secret:
 
    ```shell
    grep -A 3 "Run pytest" .github/workflows/ci.yml
    ```
 
-   The `Run pytest` step shows `WEBHOOK_SIGNING_SECRET: ${{ secrets.WEBHOOK_SIGNING_SECRET }}` under `env:`, followed by
-   `run: pytest -v`.
+   You should see `WEBHOOK_SIGNING_SECRET: ${{ secrets.WEBHOOK_SIGNING_SECRET }}` under `env:`.
 
-7. List the repository's Actions secret names:
+7. List the repository's secret names:
 
    ```shell
    gh secret list --app actions --json name --jq '.[].name'
    ```
 
-   Only `ANTHROPIC_API_KEY` and `REPAIR_TOKEN` appear, with no `WEBHOOK_SIGNING_SECRET`. Only secret names appear. Because
-   the workflow asks for `WEBHOOK_SIGNING_SECRET` and that secret isn't set, no code edit can fix the failure.
+   You should see only `ANTHROPIC_API_KEY` and `REPAIR_TOKEN`. The signing secret is missing, and no code edit can add a
+   repository secret.
 
-### Add the stop label and the handoff
+### Stop the repair with a label
 
-Open `.github/workflows/claude-repair.yml` in your editor. Keep the spaces at the start of each line you paste.
-
-8. In the `Count repair attempts` step, add this check right above the line that starts with `n=$(gh pr view`:
+8. Open `.github/workflows/claude-repair.yml` in your editor. In the `Count repair attempts` step, paste this check right
+   above the line that starts with `n=$(gh pr view`. Keep the spaces at the start of each line, here and in later steps:
 
    ```yaml
              if gh pr view "$PR" --json labels --jq '.labels[].name' |
@@ -310,18 +338,75 @@ Open `.github/workflows/claude-repair.yml` in your editor. Keep the spaces at th
              fi
    ```
 
-9. In the `Repair with Claude Code` step, add a step ID right above `uses: anthropics/claude-code-action@v1`:
+9. Save the file, then commit and push:
 
-   ```yaml
-           id: claude
+   ```shell
+   git commit -am "Stop repairs when a person is needed" && git push
    ```
 
-10. In the `Repair with Claude Code` step, replace the `claude_args:` line with these lines. The first two lines finish the
-    prompt's list of rules, and the `claude_args:` block makes Claude Code end with a JSON answer:
+   You should see `main -> main` at the end.
+
+10. Add the label to the pull request:
+
+    ```shell
+    gh issue edit 15 --add-label needs-human
+    ```
+
+    The command prints the link to pull request #15.
+
+11. Rerun the failed `CI` job:
+
+    ```shell
+    rerun-repair "$CI"
+    ```
+
+    The last line shows the new `Claude Repair` run's ID and `success`.
+
+12. Check whether Claude Code ran:
+
+    ```shell
+    gh run view "$REPAIR" --verbose | grep -F 'Repair with Claude Code'
+    ```
+
+    The dash beside `Repair with Claude Code` means GitHub skipped the step.
+
+13. Find out why GitHub skipped the step:
+
+    ```shell
+    gh run view "$REPAIR" --log | grep -F '#15 needs a person'
+    ```
+
+    You should see `#15 needs a person. No repair this time.`
+
+### Let Claude Code ask for help
+
+14. Clear the labels so Claude Code can run again:
+
+    ```shell
+    gh issue edit 15 --remove-label needs-human,repair-attempt-1,repair-attempt-2,repair-limit-reached
+    ```
+
+    The command prints the link to pull request #15 again.
+
+15. In `claude-repair.yml`, select the whole `Repair with Claude Code` step, from its `- name:` line through its
+    `claude_args:` line. Paste these two steps over the selection, and leave the blank line above `- name: Push the fix`:
 
     ```yaml
+          - name: Repair with Claude Code
+            id: claude
+            if: steps.gate.outputs.should_repair == 'true'
+            uses: anthropics/claude-code-action@v1
+            with:
+              anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+              prompt: |
+                CI failed on pull request #${{ env.PR }}. The failed step logs are in failed.log.
+                Fix the cause in the application code under src/.
+                Rules:
+                - Never change, remove, or skip a test or an assertion under tests/.
+                - Never edit a file the failure does not involve.
                 - If failed.log shows that a missing secret or setting
                   blocks the fix, set needs_human to true.
+                  Leave the source files unchanged in that case.
               claude_args: |
                 --max-turns 10 --tools "Read,Edit,Glob,Grep"
                 --allowedTools "Read,Edit,Glob,Grep"
@@ -329,16 +414,46 @@ Open `.github/workflows/claude-repair.yml` in your editor. Keep the spaces at th
                   "required":["needs_human","reason"],
                   "properties":{"needs_human":{"type":"boolean"},
                     "reason":{"type":"string"}}}'
+
+          - name: Report Claude's answer
+            if: steps.claude.outputs.structured_output != ''
+            env:
+              ANSWER: ${{ steps.claude.outputs.structured_output }}
+            run: |
+              jq -cr '"Claude answer: " + ({needs_human, reason} | tojson)' <<< "$ANSWER"
     ```
 
-11. Back in `Count repair attempts`, add this line right below `echo "Attempt limit reached. No repair this time."`:
+    The prompt tells Claude Code when to ask for help, the JSON schema requires a yes-or-no answer and a reason, and the
+    `Report Claude's answer` step logs both.
 
-    ```yaml
-                echo "should_escalate=true" >> "$GITHUB_OUTPUT"
+16. Save the file, then commit and push:
+
+    ```shell
+    git commit -am "Ask for help when settings block a repair" && git push
     ```
 
-12. At the end of the file, below the `git push` line, add a blank line and these two steps. The first step saves Claude
-    Code's log, and the second step hands the pull request to your reviewer:
+    You should see `main -> main` at the end.
+
+17. Rerun the failed `CI` job:
+
+    ```shell
+    rerun-repair "$CI"
+    ```
+
+    The last line shows a new repair run ID and `success`.
+
+18. Read Claude Code's answer:
+
+    ```shell
+    gh run view "$REPAIR" --log | sed -n 's/^.*Claude answer: {/{/p' | fold -s -w 68
+    ```
+
+    You should see `"needs_human":true` and a reason that names `WEBHOOK_SIGNING_SECRET`. Claude Code words the reason
+    differently on each run. If the answer is `false`, repeat steps 14, 17, and 18.
+
+### Hand off to a reviewer
+
+19. At the end of `claude-repair.yml`, below the `git push` line, leave one blank line and paste these two steps:
 
     ```yaml
           - name: Upload Claude's log
@@ -368,10 +483,10 @@ Open `.github/workflows/claude-repair.yml` in your editor. Keep the spaces at th
               fi
               gh pr edit "$PR" --add-label needs-human
               runs=$(gh run list --workflow claude-repair.yml --limit 50 \
-                --json displayTitle,conclusion,url \
+                --json databaseId,displayTitle,conclusion,url \
                 --jq '.[] | select(.conclusion != "skipped")
                   | select(.displayTitle == "Claude Repair for #'$PR'")
-                  | "- " + .url')
+                  | "- [Run " + (.databaseId|tostring) + "](" + .url + ")"')
               gh pr comment "$PR" \
                 --body "Claude Code stopped repairing #$PR: $reason
 
@@ -382,135 +497,61 @@ Open `.github/workflows/claude-repair.yml` in your editor. Keep the spaces at th
               gh pr edit "$PR" --add-reviewer "$REVIEWER"
     ```
 
-13. Save the file, then commit and push the change to `main`:
+    The first step uploads Claude Code's log. The second step adds the label, posts a comment, and requests your reviewer when
+    Claude Code asks for help or the attempts run out.
+
+20. Save the file, then commit and push:
 
     ```shell
-    git commit -am "Hand stuck pull requests to a person" && git push
+    git commit -am "Hand stalled repairs to a reviewer" && git push
     ```
 
     You should see `main -> main` at the end.
 
-### Try the stuck pull request again
-
-14. Clear the labels from the earlier attempts. GitHub treats pull request labels as issue labels, so `gh issue edit` clears
-    all three labels even without the `read:org` token scope:
+21. Rerun the failed `CI` job:
 
     ```shell
-    gh issue edit 1 --remove-label repair-attempt-1,repair-attempt-2,repair-limit-reached
+    rerun-repair "$CI"
     ```
 
-    The command prints pull request #1's link.
+    The last line shows a new repair run ID and `success`.
 
-15. Re-run the failed check:
+22. Find the link to the workflow's comment:
 
     ```shell
-    gh run rerun <CI run ID> --failed
+    gh run view "$REPAIR" --log | grep -oE 'https://[^ ]+#issuecomment-[0-9]+'
     ```
 
-    You should see `Requested rerun (failed jobs) of run` followed by the run ID.
+    You should see a link that ends in `#issuecomment-` and a number. If no link appears, Claude Code answered `false`, so
+    clear the labels with the command in step 14, then repeat steps 21 and 22.
 
-16. Watch the `CI` run until the `test` job fails again:
+23. Open the link in your browser. The comment gives Claude Code's reason, lists the repair runs under `Repair runs:`, and
+    ends with a `Claude's log:` link. At the top of the pull request's page, you're listed under **Reviewers** and
+    `needs-human` is under **Labels**.
 
-    ```shell
-    gh run watch <CI run ID>
-    ```
+### Find the earlier fix
 
-    The view updates until the `test` job fails again and your prompt returns. GitHub may print a Node.js 20 notice you can
-    ignore.
-
-17. Wait about 15 seconds, then find the new repair run. Repeat this command until the run's status is `completed` (about
-    60 to 90 seconds):
-
-    ```shell
-    gh run list --workflow claude-repair.yml --limit 1 --json databaseId,status --jq '.[] | "\(.databaseId)  \(.status)"'
-    ```
-
-    One row appears with the new repair run's ID first and its status beside the ID.
-
-18. Read Claude Code's answer:
-
-    ```shell
-    gh run view <new repair run ID> --log | grep -E "ANSWER: {|to push.$|issuecomment"
-    ```
-
-    You should see `Claude Code changed nothing under src/. No fix to push.`, an `ANSWER:` line with `"needs_human":true`
-    and a reason that names `WEBHOOK_SIGNING_SECRET`, and a link to the comment the workflow posted. Claude Code's wording
-    differs on each run. If Claude Code answered `false` this time, repeat steps 15 to 17. The workflow also hands off when
-    a check fails with no attempts left.
-
-19. Open the pull request in your browser:
-
-    ```shell
-    gh pr view 1 --web
-    ```
-
-    You're listed under **Reviewers**, and `needs-human` is under **Labels**. The comment starts with
-    `Claude Code stopped repairing #1:`, gives Claude Code's reason, lists the repair runs, and ends with a link to Claude
-    Code's log.
-
-### Check that Claude Code stays out
-
-20. Re-run the failed check once more:
-
-    ```shell
-    gh run rerun <CI run ID> --failed
-    ```
-
-    You should see `Requested rerun (failed jobs) of run` again.
-
-21. Watch the `CI` run until the `test` job fails again:
-
-    ```shell
-    gh run watch <CI run ID>
-    ```
-
-    The `test` job fails again and your prompt returns.
-
-22. After about 40 seconds, find the newest repair run:
-
-    ```shell
-    gh run list --workflow claude-repair.yml --limit 1 --json databaseId,status --jq '.[] | "\(.databaseId)  \(.status)"'
-    ```
-
-    One row appears with a newer repair run ID, already `completed`.
-
-23. Look at the newest repair run's steps:
-
-    ```shell
-    gh run view <newest repair run ID> --verbose
-    ```
-
-    `Repair with Claude Code` has a dash beside it, so the step was skipped.
-
-24. Find out why the step was skipped:
-
-    ```shell
-    gh run view <newest repair run ID> --log | grep "#1 needs a person"
-    ```
-
-    You should see `#1 needs a person. No repair this time.`
-
-25. Check that the pull request is still open:
+24. Check that the pull request is still open:
 
     ```shell
     gh pr list
     ```
 
-    Pull request #1 (`Sign delivery webhooks`) is still open.
+    You should see #15, `Sign delivery webhooks`.
 
-26. Check out the pull request's branch, the way a reviewer would:
+25. Check out the pull request's branch, the way a reviewer would:
 
     ```shell
-    gh pr checkout 1 && git log -n 3
+    gh pr checkout 15 && git log -n 3 --oneline
     ```
 
-    `Repair attempt for #1` by `github-actions[bot]` is still the newest commit, with the same short commit ID from step 3,
-    so your reviewer starts with the `import hashlib` fix already in place.
+    The top commit is `Repair attempt for #15`, with the short commit ID from step 3, so your reviewer still has the import
+    fix.
 
 ## Clean up
 
-1. Delete the repository, which also removes its pull request, workflow runs, and secrets. The first command lets the GitHub
-   CLI delete repositories:
+1. Delete the repository, along with its issues, pull request, workflow runs, and secrets. The first command lets GitHub CLI
+   delete repositories:
 
    ```shell
    gh auth refresh --scopes delete_repo

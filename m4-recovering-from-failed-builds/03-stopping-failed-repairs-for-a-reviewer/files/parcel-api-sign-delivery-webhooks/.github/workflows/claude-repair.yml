@@ -36,6 +36,7 @@ jobs:
           if [ "$n" -ge "$MAX_REPAIR_ATTEMPTS" ]; then
             gh pr edit "$PR" --add-label repair-limit-reached
             echo "Attempt limit reached. No repair this time."
+            echo "should_escalate=true" >> "$GITHUB_OUTPUT"
           else
             next=$((n + 1))
             gh pr edit "$PR" --add-label "repair-attempt-$next"
