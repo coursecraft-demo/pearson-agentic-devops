@@ -1,4 +1,4 @@
-# Serializing branch runs
+# Running one coding-agent job at a time per pull request
 
 ## What this demo shows
 
