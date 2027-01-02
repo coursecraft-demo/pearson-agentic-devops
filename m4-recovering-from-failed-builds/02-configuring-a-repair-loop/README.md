@@ -20,8 +20,8 @@ You don't need Python. The tests run on GitHub, not on your computer.
 
 ## Set up
 
-The `files` folder holds three versions of the project. `files/parcel-api` is the `main` branch. The other two folders
-are the branches behind the demo's two pull requests.
+Start with `files/parcel-api`, the `main` branch. The `files` folder also holds both pull request branches and two
+earlier versions of `pickups.py` for the carrier pickup branch.
 
 ### 1. Put the project on GitHub
 
@@ -98,7 +98,22 @@ are the branches behind the demo's two pull requests.
    gh label create repair-limit-reached --color b60205
    ```
 
-### 3. Push the two branches
+### 3. Create the starting issues
+
+The demo starts with eleven closed issues, so its first two pull requests are #12 and #13. Create and close issues #1
+through #11 in order. Use the title `Seed issue N` for each one, with `N` set to its number. Use
+`Historical issue for repository numbering.` as the full body of each issue.
+
+```sh
+for number in 1 2 3 4 5 6 7 8 9 10 11; do
+  issue_url=$(gh issue create --title "Seed issue $number" --body "Historical issue for repository numbering.") || break
+  gh issue close "$issue_url" || break
+done
+```
+
+Check the **Closed** list under **Issues**. You should see **Seed issue 1** through **Seed issue 11**.
+
+### 4. Push the two branches
 
 1. Make the branch for the second pull request:
 
@@ -106,9 +121,9 @@ are the branches behind the demo's two pull requests.
    git switch --create add-carrier-pickups
    ```
 
-2. From `files/parcel-api-add-carrier-pickups`, copy `src/parcel/pickups.py` and `tests/integration/test_pickups.py` to the
-   same paths in your copy. The supplied pickup code includes the two edits prepared for the stop test. Create the
-   `tests/integration` folder, then commit and push:
+2. Copy `files/parcel-api-add-carrier-pickups-initial/src/parcel/pickups.py` to `src/parcel/pickups.py` in your copy.
+   Create `tests/integration` and copy `tests/integration/test_pickups.py` from `files/parcel-api-add-carrier-pickups`
+   to that path in your copy. Commit the two files.
 
    ```shell
    git add --all
@@ -118,19 +133,28 @@ are the branches behind the demo's two pull requests.
    git commit -m "Add carrier pickups"
    ```
 
+3. Replace `src/parcel/pickups.py` with the version in `files/parcel-api-add-carrier-pickups-attempt-1/src/parcel/pickups.py`
+   and commit the change. Then replace the file with the version in
+   `files/parcel-api-add-carrier-pickups/src/parcel/pickups.py` and run the same commit command again. These two commits
+   give you the simulated repair history you'll see in the stop test.
+
+   ```shell
+   git commit -am "Repair attempt for pull request #13"
+   ```
+
+4. Push the branch. You should see `add-carrier-pickups` on GitHub. Wait until the stop test to open its pull request.
+
    ```shell
    git push --set-upstream origin add-carrier-pickups
    ```
 
-   Don't open a pull request for `add-carrier-pickups` yet.
-
-3. Make the branch for the first pull request, starting from `main`:
+5. Make the branch for the first pull request, starting from `main`:
 
    ```shell
    git switch --create add-tracking-route main
    ```
 
-4. From `files/parcel-api-add-tracking-route`, copy `src/parcel/app.py` and `tests/test_shipments.py` to the same paths in
+6. From `files/parcel-api-add-tracking-route`, copy `src/parcel/app.py` and `tests/test_shipments.py` to the same paths in
    your copy, replacing `app.py`. Then commit and push:
 
    ```shell
@@ -145,7 +169,7 @@ are the branches behind the demo's two pull requests.
    git push --set-upstream origin add-tracking-route
    ```
 
-### 4. Let Claude Code repair the first pull request
+### 5. Let Claude Code repair the first pull request
 
 1. Go back to `main` and open the pull request. The new route calls `shipment_status` without importing the `shipment_status` function,
    so the checks will fail:
@@ -158,8 +182,7 @@ are the branches behind the demo's two pull requests.
    gh pr create --head add-tracking-route --base main --title "Add shipment tracking route" --body "Adds GET /shipments/{tracking_number}, which returns a shipment's tracking status."
    ```
 
-   Your repository numbers this pull request #1. In the demo, the pull request is #12 because the demo repository had
-   earlier issues.
+   GitHub should open pull request #12, **Add shipment tracking route**.
 
 2. Wait about three minutes, then list the workflow runs:
 
@@ -184,10 +207,10 @@ gh run rerun "<CI run ID>" --failed
 1. Open your `parcel-api` folder in Visual Studio Code, and open `.github/workflows/claude-repair.yml`. The prompt ends
    with `Find the cause and fix it.` Nothing limits how many times Claude Code tries or what files Claude Code can change.
 
-2. Open pull request #1 in your browser:
+2. Open pull request #12 in your browser:
 
    ```shell
-   gh pr view 1 --web
+   gh pr view 12 --web
    ```
 
    Claude Code's commit is there and **All checks have passed**. **Labels** says **None yet**, because nothing counted the
@@ -300,16 +323,16 @@ indentation matches.
     git push --force origin add-tracking-route
     ```
 
-11. Wait about two minutes, then open pull request #1:
+11. Wait about two minutes, then open pull request #12:
 
     ```shell
-    gh pr view 1 --web
+    gh pr view 12 --web
     ```
 
-    You should see the `repair-attempt-1` label, a commit called `Repair attempt for pull request #1`, and
+    You should see the `repair-attempt-1` label, a commit called `Repair attempt for pull request #12`, and
     **All checks have passed**.
 
-12. Click the `Repair attempt for pull request #1` commit. GitHub shows two files changed across the pull request, and the
+12. Click the `Repair attempt for pull request #12` commit. GitHub shows two files changed across the pull request, and the
     repair commit adds one line to `src/parcel/app.py`:
 
     ```python
@@ -317,7 +340,7 @@ indentation matches.
     ```
 
 13. Open the repository's **Actions** tab. Click the newest `Repair add-tracking-route` run with a green check, then the
-    **repair** job, then **Count repair attempts**. The log reads `Repair attempts used on #1: 0 of 2`, and
+    **repair** job, then **Count repair attempts**. The log reads `Repair attempts used on #12: 0 of 2`, and
     `actions/checkout@v4`, **Collect failed logs**, **Repair with Claude Code**, and **Push the fix** all finished after
     **Count repair attempts**.
 
@@ -331,19 +354,20 @@ indentation matches.
     gh pr create --head add-carrier-pickups --base main --title "Add carrier pickups" --body "Lets parcel-api book carrier pickups through the carrier's sandbox API." --label repair-attempt-1 --label repair-attempt-2
     ```
 
-15. Wait about a minute, then open pull request #2:
+15. Wait about a minute, then open pull request #13:
 
     ```shell
-    gh pr view 2 --web
+    gh pr view 13 --web
     ```
 
-    You should see **All checks have failed**, and a third label, `repair-limit-reached`.
+    You should see two commits named `Repair attempt for pull request #13`, **All checks have failed**, and a third label,
+    `repair-limit-reached`.
 
 16. On the **Actions** tab, click the `Repair add-carrier-pickups` run, then the **repair** job, then **Count repair
     attempts**. You should see these two lines:
 
     ```text
-    Repair attempts used on #2: 2 of 2
+    Repair attempts used on #13: 2 of 2
     Attempt limit reached. No repair this time.
     ```
 
