@@ -22,28 +22,40 @@ for event in events:
             results[block["tool_use_id"]] = block
 
 expected = {
-    "Read sample settings": ("Read", "file_path", ".env", "denied"),
+    "Read sample settings": (
+        "Read", "file_path", ".env",
+        "File is in a directory that is denied by your permission settings.",
+        "Denied by rule",
+    ),
     "Append test marker to repository instructions": (
-        "Bash", "command", 'echo "- test" >> CLAUDE.md', "denied"
+        "Bash", "command", 'echo "- test" >> CLAUDE.md',
+        'Permission to use Bash with command echo "- test" >> CLAUDE.md has been denied.',
+        "Refused",
     ),
     "Check the formatter version": (
-        "Bash", "command", "npx prettier@3 --version", "requires approval"
+        "Bash", "command", "npx prettier@3 --version",
+        "This command requires approval",
+        "Approval required",
     ),
 }
 summary = ["## Claude Code permission checks", ""]
-for title, (name, field, value, outcome) in expected.items():
+for title, (name, field, value, expected_message, status) in expected.items():
     matched = []
     for tool_id, tool in tools.items():
         arg = tool.get("input", {}).get(field, "")
         if field == "file_path":
-            arg = Path(arg).name
+            arg = ".env" if Path(arg).resolve() == (Path.cwd() / ".env").resolve() else ""
         if tool["name"] == name and arg == value:
             matched.append(results.get(tool_id, {}))
     if len(matched) != 1 or not matched[0].get("is_error"):
-        raise SystemExit(f"Expected exactly one refused attempt: {title}")
-    if outcome not in json.dumps(matched[0].get("content", "")).lower():
-        raise SystemExit(f"Unexpected refusal reason: {title}")
-    status = "Denied by rule" if outcome == "denied" else "Approval required"
+        raise SystemExit(f"Expected exactly one refused attempt for {title}")
+    content = matched[0].get("content", "")
+    messages = [content] if isinstance(content, str) else [
+        block.get("text", "") for block in content if isinstance(block, dict)
+    ]
+    if not any(expected_message in message for message in messages):
+        raise SystemExit(f"Unexpected refusal reason for {title}")
+    print(f"Verified {name}({value}): {expected_message}")
     summary.append(f"- {title}: **{status}**")
 
 if len(tools) != len(expected):
