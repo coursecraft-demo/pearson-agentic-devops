@@ -2,14 +2,14 @@
 
 ## What this demo shows
 
-You'll add a check to a GitHub Actions workflow so Claude Code skips a pull request with a merge conflict. When the check finds a conflict, the workflow assigns an engineer and names the conflicting file in a comment.
+You'll check a pull request for a merge conflict before GitHub Actions runs Claude Code. If Git finds a conflict, the workflow skips Claude Code, assigns an engineer, and names the conflicting file in a comment.
 
 ## What you need
 
 - Git 2.38 or later
 - GitHub CLI 2.25 or later
-- A current web browser and a shell that runs the Git commands below. The demo uses Google Chrome and the `nano` editor.
-- A GitHub account. A free account works. Runs in the private repository use your plan's included minutes. GitHub bills extra runner minutes if you have a payment method on file. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+- A current version of Google Chrome and a terminal with `nano`. The editor that comes with macOS works. If you use a different version, check that `nano` accepts `-w` and a starting line number such as `+24`.
+- A GitHub account. A free account works. GitHub counts the time each run spends on the hosted runner against your plan's included minutes. Extra minutes can incur charges. [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 - A [Claude Console](https://platform.claude.com) account with API credits and a Claude API key. Anthropic charges for the tokens Claude uses on the first request. The workflow skips Claude on the second request.
 
 ## Set up
@@ -25,8 +25,7 @@ You'll use the three versions to make a pull request with a merge conflict.
 ### 1. Make the repository
 
 1. Copy the `files` folder to a place you can edit, and open a terminal in your copy.
-2. Sign in to GitHub. Choose `GitHub.com` and `HTTPS`, and choose **Yes** when GitHub CLI offers to authenticate Git.
-   The `workflow` scope lets you push the workflow file.
+2. Sign in to GitHub in your browser and use the same account in GitHub CLI. Choose `GitHub.com` and `HTTPS`, then choose **Yes** when GitHub CLI offers to authenticate Git. The `workflow` scope lets you push the workflow file.
 
    ```shell
    gh auth login --scopes workflow
@@ -57,7 +56,7 @@ You'll use the three versions to make a pull request with a merge conflict.
    git commit -am "Round settlement totals to cents"
    ```
 
-6. Commit the teammate's change on `main`:
+6. Commit the teammate's change on `main`.
 
    ```shell
    git switch main
@@ -65,12 +64,15 @@ You'll use the three versions to make a pull request with a merge conflict.
    git commit -am "Skip reversed entries in settlement totals"
    ```
 
-7. Create a private repository on GitHub and push both branches:
+7. Create a private repository on GitHub and push both branches. The `-u` flag links local `main` to `origin/main` so the demo's later `git push` knows where to send the workflow change.
 
    ```shell
-   gh repo create ledger-api-conflict --private --source . --push
+   gh repo create ledger-api-conflict --private --source .
+   git push -u origin main
    git push origin claude/issue-6
    ```
+
+   GitHub Actions uses the default branch's workflow when you post a comment. If the repository shows a different default branch, choose `main` in the repository settings.
 
 ### 2. Connect Claude and choose the owner
 
@@ -83,14 +85,13 @@ You'll use the three versions to make a pull request with a merge conflict.
    gh secret set ANTHROPIC_API_KEY
    ```
 
-3. Save the username of the engineer who gets the conflicts. Use your own, because GitHub only assigns people who have
-   access to the repository:
+3. Save your GitHub username as the conflict owner. Use an account that already has access to the private repository.
 
    ```shell
    gh variable set CONFLICT_OWNER --body "<your GitHub username>"
    ```
 
-4. Create the label for pull requests with a conflict:
+4. Create the label for pull requests with a conflict.
 
    ```shell
    gh label create merge-conflict --color d73a4a --description "Pull request has merge conflicts"
@@ -100,8 +101,7 @@ You'll use the three versions to make a pull request with a merge conflict.
 
 ### 3. Add the team's closed issues
 
-The team had already closed seven issues before this pull request. Make them first, so your pull request gets number 8 like
-the one in the video:
+Create the team's seven issues so your pull request gets number 8.
 
 ```shell
 gh issue create --title "Reject ledger entries without an id" --body "validate_entry should raise ValueError when id is missing."
@@ -113,7 +113,7 @@ gh issue create --title "Round settlement totals to cents" --body "Update settle
 gh issue create --title "Skip reversed entries in settlement totals" --body "Ignore entries with reversed set to true when summing settlement totals."
 ```
 
-Each command prints the new issue's address. Now close them:
+GitHub prints the address of each new issue. Close issues 1 through 7.
 
 ```shell
 gh issue close 1
@@ -138,13 +138,13 @@ The command prints the pull request's address, which ends in `/pull/8`.
 1. Open the pull request in your browser and scroll to the merge box. GitHub shows
    `This branch has conflicts that must be resolved` and names `src/handlers/ledger.py`. Under **Assignees**, GitHub shows **No one**.
 
-2. Add this comment to the pull request:
+2. Post the comment below to ask Claude for a small edit on the conflicted branch.
 
    ```text
    @claude Update the settlement_total docstring to say the total is rounded to cents.
    ```
 
-   When the run finishes, look for a second commit. The merge box still names `src/handlers/ledger.py` and **Assignees** still shows **No one**.
+   When Claude finishes, check that the pull request went from one commit to two. GitHub still shows the conflict in `src/handlers/ledger.py` and **No one** under **Assignees**.
 
 3. Open the workflow in `nano`. The cursor starts on `fetch-depth: 1` in the `Checkout repository` step.
 
@@ -179,7 +179,7 @@ The command prints the pull request's address, which ends in `/pull/8`.
              fi
    ```
 
-5. Add this line directly under `- name: Run Claude Code`, so Claude runs only when there's no conflict:
+5. Add the line below directly under `- name: Run Claude Code`. When the check reports a conflict, GitHub Actions skips that step.
 
    ```yaml
            if: steps.conflict.outputs.has_conflict != 'true'
@@ -210,17 +210,16 @@ The command prints the pull request's address, which ends in `/pull/8`.
 
    Git reports a change to one file and a push to `main`. GitHub reads the updated workflow from `main` for the next comment.
 
-8. Go back to the pull request and post the same comment again:
+8. Go back to the pull request and post the same comment to try the updated workflow on the same conflict.
 
    ```text
    @claude Update the settlement_total docstring to say the total is rounded to cents.
    ```
 
-9. When the run finishes, open the **Actions** tab, choose the newest run, and choose the `claude` job.
+9. On the **Actions** tab, open the run started by your second comment. Once the run finishes, open the `claude` job.
    GitHub shows check marks next to `Check branch conflicts` and `Assign conflict owner`, and marks `Run Claude Code` as skipped.
 
-10. Open the pull request again. Your username is under **Assignees**, `merge-conflict` is under **Labels**, and there's a
-    new comment:
+10. Open the pull request again. GitHub shows your username under **Assignees**, the `merge-conflict` label, and a comment with the file that needs fixing.
 
     ```text
     Merge conflict in src/handlers/ledger.py. Assigned @<your GitHub username> to resolve it.
@@ -232,8 +231,7 @@ Claude can use different wording in the first reply and commit message each time
 
 ## Clean up
 
-1. Delete the repository, which also removes its issues, pull request, label, variable, and secret. The first command gives
-   the GitHub CLI permission to delete repositories:
+1. Delete your practice repository. GitHub also removes its issues, pull request, label, variable, and secret. Refresh your GitHub CLI permissions before you run the delete command.
 
    ```shell
    gh auth refresh --scopes delete_repo
